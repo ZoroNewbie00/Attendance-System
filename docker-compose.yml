@@ -1,0 +1,177 @@
+version: "3.9"
+
+# ============================================================
+# AttendSync — Local Development Stack
+# Usage: docker compose up -d
+# ============================================================
+
+services:
+  # ── PostgreSQL 16 ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: attendsync-postgres
+    environment:
+      POSTGRES_DB: attendsync
+      POSTGRES_USER: attendsync_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-attendsync_dev_password_change_me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/scripts/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U attendsync_user -d attendsync"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Redis 7 ────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: attendsync-redis
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-redis_dev_password_change_me}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_dev_password_change_me}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── MinIO (S3-compatible Object Storage) ───────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: attendsync-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minio_dev_password_change_me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Go Backend ─────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+    container_name: attendsync-backend
+    environment:
+      DATABASE_URL: postgres://attendsync_user:${POSTGRES_PASSWORD:-attendsync_dev_password_change_me}@postgres:5432/attendsync?sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_dev_password_change_me}@redis:6379/0
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_PATH: /run/secrets/jwt_public_key
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      IP_INTEL_API_KEY: ${IP_INTEL_API_KEY:-}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: attendsync-documents
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minio_dev_password_change_me}
+      STUDENT_PWA_URL: http://localhost:3000
+      FACULTY_WEB_URL: http://localhost:3001
+      ADMIN_WEB_URL: http://localhost:3002
+      ENV: development
+      LOG_LEVEL: debug
+      GRPC_PORT: 8080
+      HTTP_PORT: 8081
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    secrets:
+      - jwt_private_key
+      - jwt_public_key
+    restart: unless-stopped
+
+  # ── Envoy gRPC-Web Proxy ───────────────────────────────────
+  envoy:
+    image: envoyproxy/envoy:v1.31-latest
+    container_name: attendsync-envoy
+    volumes:
+      - ./infra/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    ports:
+      - "8090:8090"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Student PWA (SvelteKit) ────────────────────────────────
+  student-pwa:
+    build:
+      context: .
+      dockerfile: infra/docker/student-pwa.Dockerfile
+    container_name: attendsync-student-pwa
+    ports:
+      - "3000:3000"
+    environment:
+      PUBLIC_API_URL: http://localhost:8081
+      PUBLIC_GRPC_WEB_URL: http://localhost:8090
+      PUBLIC_VAPID_KEY: ${VAPID_PUBLIC_KEY:-}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Faculty Web (SvelteKit) ────────────────────────────────
+  faculty-web:
+    build:
+      context: .
+      dockerfile: infra/docker/faculty-web.Dockerfile
+    container_name: attendsync-faculty-web
+    ports:
+      - "3001:3001"
+    environment:
+      PUBLIC_API_URL: http://localhost:8081
+      PUBLIC_GRPC_WEB_URL: http://localhost:8090
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Admin Web (SvelteKit) ──────────────────────────────────
+  admin-web:
+    build:
+      context: .
+      dockerfile: infra/docker/admin-web.Dockerfile
+    container_name: attendsync-admin-web
+    ports:
+      - "3002:3002"
+    environment:
+      PUBLIC_API_URL: http://localhost:8081
+      PUBLIC_GRPC_WEB_URL: http://localhost:8090
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+# ── Secrets ──────────────────────────────────────────────────
+secrets:
+  jwt_private_key:
+    file: ./infra/secrets/jwt_private.pem
+  jwt_public_key:
+    file: ./infra/secrets/jwt_public.pem
+
+# ── Volumes ──────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

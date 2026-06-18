@@ -1,0 +1,21 @@
+version: v2
+plugins:
+  # Go protobuf generation
+  - remote: buf.build/protocolbuffers/go
+    out: ../../apps/backend/gen/go
+    opt:
+      - paths=source_relative
+  # Go gRPC generation
+  - remote: buf.build/grpc/go
+    out: ../../apps/backend/gen/go
+    opt:
+      - paths=source_relative
+  # TypeScript (Connect-ES) generation
+  - remote: buf.build/bufbuild/es
+    out: ../../packages/types/gen
+    opt:
+      - target=ts
+  - remote: buf.build/connectrpc/es
+    out: ../../packages/types/gen
+    opt:
+      - target=ts

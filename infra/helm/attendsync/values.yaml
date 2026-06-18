@@ -1,0 +1,191 @@
+# ============================================================
+# AttendSync — Helm Values (Default / Development)
+# Override with values.staging.yaml or values.prod.yaml
+# ============================================================
+
+global:
+  domain: attendsync.college.edu
+  imageRegistry: ""
+  imagePullSecrets: []
+  tls:
+    enabled: true
+    issuer: letsencrypt-prod
+
+# ── Backend ──────────────────────────────────────────────────
+backend:
+  image:
+    repository: attendsync/backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  service:
+    grpcPort: 8080
+    httpPort: 8081
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  env:
+    ENV: production
+    LOG_LEVEL: info
+    GRPC_PORT: "8080"
+    HTTP_PORT: "8081"
+  secrets:
+    jwtPrivateKey: ""
+    jwtPublicKey: ""
+    databaseUrl: ""
+    redisUrl: ""
+    vapidPublicKey: ""
+    vapidPrivateKey: ""
+    ipIntelApiKey: ""
+
+# ── Student PWA ──────────────────────────────────────────────
+studentPwa:
+  image:
+    repository: attendsync/student-pwa
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  service:
+    port: 3000
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+
+# ── Faculty Web ──────────────────────────────────────────────
+facultyWeb:
+  image:
+    repository: attendsync/faculty-web
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  service:
+    port: 3001
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+
+# ── Admin Web ────────────────────────────────────────────────
+adminWeb:
+  image:
+    repository: attendsync/admin-web
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  service:
+    port: 3002
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "250m"
+      memory: "256Mi"
+
+# ── Envoy (gRPC-Web Proxy) ───────────────────────────────────
+envoy:
+  image:
+    repository: envoyproxy/envoy
+    tag: v1.31-latest
+  replicaCount: 2
+  service:
+    port: 8090
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+
+# ── PostgreSQL ───────────────────────────────────────────────
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"
+
+# ── Redis ────────────────────────────────────────────────────
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7-alpine
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+  config:
+    maxmemory: "256mb"
+    maxmemoryPolicy: "allkeys-lru"
+
+# ── Ingress ──────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.3"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: attendsync.college.edu
+      paths:
+        - path: /
+          service: student-pwa
+          port: 3000
+    - host: faculty.attendsync.college.edu
+      paths:
+        - path: /
+          service: faculty-web
+          port: 3001
+    - host: admin.attendsync.college.edu
+      paths:
+        - path: /
+          service: admin-web
+          port: 3002
+    - host: api.attendsync.college.edu
+      paths:
+        - path: /
+          service: envoy
+          port: 8090
+
+# ── Network Policies ─────────────────────────────────────────
+networkPolicy:
+  enabled: true

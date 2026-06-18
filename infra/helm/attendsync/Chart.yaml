@@ -1,0 +1,8 @@
+apiVersion: v2
+name: attendsync
+description: AttendSync — Enterprise Proximity Attendance System
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+maintainers:
+  - name: AttendSync Team

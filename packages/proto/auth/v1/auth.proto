@@ -1,0 +1,169 @@
+syntax = "proto3";
+package attendsync.auth.v1;
+option go_package = "github.com/attendsync/backend/gen/go/auth/v1;authv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================
+// Authentication
+// ============================================================
+
+message LoginRequest {
+  string college_id         = 1;
+  string password           = 2;
+  string device_fingerprint = 3;
+}
+
+message LoginResponse {
+  string access_token   = 1;
+  // refresh_token set in HttpOnly cookie, NOT in response body
+  string role           = 2;
+  string user_id        = 3;
+  string full_name      = 4;
+  string college_id     = 5;
+  bool   device_bound   = 6;  // true if first login → device now registered
+  bool   mfa_required   = 7;
+}
+
+message RefreshTokenRequest {
+  // refresh_token extracted from HttpOnly cookie server-side
+  // no fields needed in the request body
+}
+
+message RefreshTokenResponse {
+  string access_token = 1;
+}
+
+message LogoutRequest {
+  // Invalidates the refresh token from the HttpOnly cookie
+}
+
+message LogoutResponse {
+  bool success = 1;
+}
+
+// ============================================================
+// MFA (TOTP)
+// ============================================================
+
+message EnrollMFARequest {
+  // user derived from JWT context
+}
+
+message EnrollMFAResponse {
+  string secret      = 1;  // TOTP secret (show as QR code)
+  string qr_code_uri = 2;  // otpauth:// URI for QR code generation
+}
+
+message VerifyMFARequest {
+  string totp_code = 1;
+}
+
+message VerifyMFAResponse {
+  bool   success      = 1;
+  string access_token = 2;  // issued after successful MFA
+}
+
+// ============================================================
+// Password Management
+// ============================================================
+
+message ForgotPasswordRequest {
+  string email = 1;
+}
+
+message ForgotPasswordResponse {
+  bool   success = 1;
+  string message = 2;  // "OTP sent to your email"
+}
+
+message ResetPasswordRequest {
+  string email        = 1;
+  string otp          = 2;
+  string new_password = 3;
+}
+
+message ResetPasswordResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password     = 2;
+}
+
+message ChangePasswordResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+// ============================================================
+// Push Notification Registration
+// ============================================================
+
+message RegisterPushSubscriptionRequest {
+  string endpoint   = 1;
+  string p256dh_key = 2;
+  string auth_key   = 3;
+  string user_agent = 4;
+}
+
+message RegisterPushSubscriptionResponse {
+  bool success = 1;
+}
+
+message UnregisterPushSubscriptionRequest {
+  string endpoint = 1;
+}
+
+message UnregisterPushSubscriptionResponse {
+  bool success = 1;
+}
+
+// ============================================================
+// User Profile
+// ============================================================
+
+message GetProfileRequest {
+  // user derived from JWT context
+}
+
+message UserProfile {
+  string                    user_id         = 1;
+  string                    college_id      = 2;
+  string                    email           = 3;
+  string                    full_name       = 4;
+  string                    role            = 5;
+  bool                      mfa_enabled     = 6;
+  bool                      device_bound    = 7;
+  google.protobuf.Timestamp last_login_at   = 8;
+  google.protobuf.Timestamp created_at      = 9;
+}
+
+// ============================================================
+// Service
+// ============================================================
+
+service AuthService {
+  // Authentication
+  rpc Login          (LoginRequest)          returns (LoginResponse);
+  rpc RefreshToken   (RefreshTokenRequest)   returns (RefreshTokenResponse);
+  rpc Logout         (LogoutRequest)         returns (LogoutResponse);
+
+  // MFA
+  rpc EnrollMFA      (EnrollMFARequest)      returns (EnrollMFAResponse);
+  rpc VerifyMFA      (VerifyMFARequest)      returns (VerifyMFAResponse);
+
+  // Password
+  rpc ForgotPassword (ForgotPasswordRequest) returns (ForgotPasswordResponse);
+  rpc ResetPassword  (ResetPasswordRequest)  returns (ResetPasswordResponse);
+  rpc ChangePassword (ChangePasswordRequest) returns (ChangePasswordResponse);
+
+  // Push
+  rpc RegisterPush   (RegisterPushSubscriptionRequest)   returns (RegisterPushSubscriptionResponse);
+  rpc UnregisterPush (UnregisterPushSubscriptionRequest) returns (UnregisterPushSubscriptionResponse);
+
+  // Profile
+  rpc GetProfile     (GetProfileRequest)     returns (UserProfile);
+}

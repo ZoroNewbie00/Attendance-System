@@ -1,0 +1,165 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   AttendSync — Global Styles
+   ============================================================ */
+
+@layer base {
+	html {
+		@apply antialiased;
+		font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+	}
+
+	body {
+		@apply bg-surface-bg text-text-primary font-sans;
+	}
+
+	/* Custom scrollbar */
+	::-webkit-scrollbar {
+		@apply w-1.5;
+	}
+
+	::-webkit-scrollbar-track {
+		@apply bg-transparent;
+	}
+
+	::-webkit-scrollbar-thumb {
+		@apply bg-slate-300 rounded-full;
+	}
+
+	::-webkit-scrollbar-thumb:hover {
+		@apply bg-slate-400;
+	}
+}
+
+@layer components {
+	/* ── Button Variants ─────────────────────────────────── */
+	.btn {
+		@apply inline-flex items-center justify-center gap-2
+		       px-4 py-2.5 rounded-xl font-medium text-sm
+		       transition-all duration-200 ease-out
+		       focus:outline-none focus:ring-2 focus:ring-offset-2
+		       disabled:opacity-50 disabled:cursor-not-allowed
+		       active:scale-[0.98];
+	}
+
+	.btn-primary {
+		@apply btn bg-primary-800 text-white
+		       hover:bg-primary-700 focus:ring-primary-500
+		       shadow-sm hover:shadow-md;
+	}
+
+	.btn-accent {
+		@apply btn bg-accent-600 text-white
+		       hover:bg-accent-700 focus:ring-accent-400
+		       shadow-sm hover:shadow-md;
+	}
+
+	.btn-success {
+		@apply btn bg-success-600 text-white
+		       hover:bg-success-700 focus:ring-success-500;
+	}
+
+	.btn-danger {
+		@apply btn bg-danger-600 text-white
+		       hover:bg-danger-700 focus:ring-danger-500;
+	}
+
+	.btn-ghost {
+		@apply btn bg-transparent text-text-secondary
+		       hover:bg-slate-100 focus:ring-slate-300;
+	}
+
+	.btn-outline {
+		@apply btn border-2 border-primary-800 text-primary-800
+		       hover:bg-primary-800 hover:text-white focus:ring-primary-500;
+	}
+
+	.btn-lg {
+		@apply px-6 py-3.5 text-base rounded-2xl;
+	}
+
+	/* ── Card ─────────────────────────────────────────── */
+	.card {
+		@apply bg-surface-card rounded-2xl shadow-card
+		       border border-surface-border
+		       transition-shadow duration-200
+		       hover:shadow-card-hover;
+	}
+
+	.card-body {
+		@apply p-5;
+	}
+
+	/* ── Badge ────────────────────────────────────────── */
+	.badge {
+		@apply inline-flex items-center px-2.5 py-0.5
+		       rounded-full text-xs font-semibold font-mono;
+	}
+
+	.badge-success {
+		@apply badge bg-success-50 text-success-700;
+	}
+
+	.badge-warning {
+		@apply badge bg-warning-50 text-warning-700;
+	}
+
+	.badge-danger {
+		@apply badge bg-danger-50 text-danger-700;
+	}
+
+	.badge-primary {
+		@apply badge bg-primary-50 text-primary-800;
+	}
+
+	/* ── Input ────────────────────────────────────────── */
+	.input {
+		@apply w-full px-4 py-2.5 rounded-xl
+		       bg-white border border-surface-border
+		       text-text-primary placeholder:text-text-muted
+		       focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500
+		       transition-all duration-200;
+	}
+
+	.input-error {
+		@apply input border-danger-500 focus:ring-danger-500;
+	}
+
+	/* ── Attendance Modal (Bottom Sheet) ──────────────── */
+	.bottom-sheet {
+		@apply fixed inset-x-0 bottom-0 z-50
+		       bg-white rounded-t-3xl shadow-modal
+		       animate-slide-up
+		       max-h-[90vh] overflow-y-auto;
+	}
+
+	.bottom-sheet-handle {
+		@apply w-12 h-1.5 bg-slate-300 rounded-full mx-auto mt-3;
+	}
+}
+
+@layer utilities {
+	/* Mono numeric displays (percentages, countdowns, IDs) */
+	.font-numeric {
+		@apply font-mono tabular-nums;
+	}
+
+	/* Glass effect for overlays */
+	.glass {
+		@apply bg-white/80 backdrop-blur-lg;
+	}
+
+	/* Safe area padding for PWA on notched devices */
+	.safe-bottom {
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+	}
+
+	.safe-top {
+		padding-top: env(safe-area-inset-top, 0px);
+	}
+}

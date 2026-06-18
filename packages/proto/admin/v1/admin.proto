@@ -1,0 +1,328 @@
+syntax = "proto3";
+package attendsync.admin.v1;
+option go_package = "github.com/attendsync/backend/gen/go/admin/v1;adminv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================
+// Common Messages
+// ============================================================
+
+message GenericResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+message IdRequest {
+  string id = 1;
+}
+
+message PaginationRequest {
+  int32  page      = 1;
+  int32  page_size = 2;
+  string search    = 3;  // full-text search
+}
+
+// ============================================================
+// User Management
+// ============================================================
+
+message CreateUserRequest {
+  string college_id      = 1;
+  string email           = 2;
+  string full_name       = 3;
+  string role            = 4;
+  string department_code = 5;
+  string temp_password   = 6;
+}
+
+message UpdateUserRequest {
+  string user_id    = 1;
+  string full_name  = 2;
+  string email      = 3;
+  bool   is_active  = 4;
+}
+
+message BulkImportUsersRequest {
+  bytes  csv_data = 1;
+  string role     = 2;  // all users in CSV get this role
+}
+
+message BulkImportUsersResponse {
+  int32           success_count = 1;
+  int32           failure_count = 2;
+  repeated string errors        = 3;
+}
+
+message ResetDeviceRequest {
+  string user_id = 1;
+  string reason  = 2;
+}
+
+message ListUsersRequest {
+  PaginationRequest pagination = 1;
+  string            role       = 2;  // filter by role
+  string            department = 3;  // filter by department code
+  bool              active_only = 4;
+}
+
+message UserListItem {
+  string                    user_id       = 1;
+  string                    college_id    = 2;
+  string                    email         = 3;
+  string                    full_name     = 4;
+  string                    role          = 5;
+  bool                      is_active     = 6;
+  bool                      mfa_enabled   = 7;
+  bool                      device_bound  = 8;
+  google.protobuf.Timestamp last_login_at = 9;
+  google.protobuf.Timestamp created_at    = 10;
+}
+
+message ListUsersResponse {
+  repeated UserListItem users      = 1;
+  int32                 total      = 2;
+  int32                 page       = 3;
+  int32                 page_size  = 4;
+}
+
+// ============================================================
+// Department Management
+// ============================================================
+
+message CreateDepartmentRequest {
+  string name = 1;
+  string code = 2;
+}
+
+message ListDepartmentsResponse {
+  repeated Department departments = 1;
+}
+
+message Department {
+  string id   = 1;
+  string name = 2;
+  string code = 3;
+}
+
+// ============================================================
+// Course Management
+// ============================================================
+
+message CreateCourseRequest {
+  string department_code = 1;
+  string course_code     = 2;
+  string course_name     = 3;
+  int32  credits         = 4;
+  int32  semester         = 5;
+  string academic_year   = 6;
+}
+
+message AssignProfessorRequest {
+  string course_id    = 1;
+  string professor_id = 2;
+}
+
+message ListCoursesRequest {
+  PaginationRequest pagination   = 1;
+  string            department   = 2;
+  int32             semester     = 3;
+  string            academic_year = 4;
+}
+
+message CourseListItem {
+  string id              = 1;
+  string course_code     = 2;
+  string course_name     = 3;
+  string department_name = 4;
+  int32  credits         = 5;
+  int32  semester        = 6;
+  string academic_year   = 7;
+  int32  enrolled_count  = 8;
+  string professor_name  = 9;
+}
+
+message ListCoursesResponse {
+  repeated CourseListItem courses   = 1;
+  int32                   total     = 2;
+  int32                   page      = 3;
+  int32                   page_size = 4;
+}
+
+// ============================================================
+// Enrollment Management
+// ============================================================
+
+message BulkEnrollRequest {
+  string course_id = 1;
+  bytes  csv_data  = 2;  // CSV of college_ids
+}
+
+message BulkEnrollResponse {
+  int32           success_count = 1;
+  int32           failure_count = 2;
+  repeated string errors        = 3;
+}
+
+message ListEnrollmentsRequest {
+  string course_id = 1;
+  PaginationRequest pagination = 2;
+}
+
+message EnrollmentListItem {
+  string                    enrollment_id = 1;
+  string                    student_id    = 2;
+  string                    college_id    = 3;
+  string                    student_name  = 4;
+  double                    attendance_pct = 5;
+  google.protobuf.Timestamp enrolled_at   = 6;
+}
+
+message ListEnrollmentsResponse {
+  repeated EnrollmentListItem enrollments = 1;
+  int32                       total       = 2;
+  int32                       page        = 3;
+  int32                       page_size   = 4;
+}
+
+// ============================================================
+// Schedule Override [EDGE-4]
+// ============================================================
+
+message CreateScheduleOverrideRequest {
+  string original_schedule_id = 1;
+  string course_id            = 2;
+  string professor_id         = 3;
+  string override_date        = 4;  // ISO 8601
+  string override_type        = 5;  // SWAP | CANCEL | EXTRA | ROOM_CHANGE | TIME_CHANGE
+  string new_start_time       = 6;
+  string new_end_time         = 7;
+  string new_room_label       = 8;
+  string new_professor_id     = 9;
+  string reason               = 10;
+}
+
+// ============================================================
+// Schedule Management
+// ============================================================
+
+message CreateScheduleRequest {
+  string course_id    = 1;
+  string professor_id = 2;
+  string room_label   = 3;
+  int32  day_of_week  = 4;
+  string start_time   = 5;  // HH:MM
+  string end_time     = 6;  // HH:MM
+  string effective_from = 7;
+  string effective_until = 8;
+}
+
+// ============================================================
+// Audit Log
+// ============================================================
+
+message ListAuditLogsRequest {
+  PaginationRequest pagination = 1;
+  string            admin_id   = 2;
+  string            action     = 3;
+  string            start_date = 4;
+  string            end_date   = 5;
+}
+
+message AuditLogItem {
+  string                    id           = 1;
+  string                    admin_name   = 2;
+  string                    action       = 3;
+  string                    target_type  = 4;
+  string                    target_id    = 5;
+  string                    payload_json = 6;
+  google.protobuf.Timestamp performed_at = 7;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLogItem logs      = 1;
+  int32                 total     = 2;
+  int32                 page      = 3;
+  int32                 page_size = 4;
+}
+
+// ============================================================
+// Institution Config
+// ============================================================
+
+message GetConfigRequest {}
+
+message ConfigItem {
+  string key         = 1;
+  string value       = 2;
+  string description = 3;
+}
+
+message GetConfigResponse {
+  repeated ConfigItem items = 1;
+}
+
+message UpdateConfigRequest {
+  string key   = 1;
+  string value = 2;
+}
+
+// ============================================================
+// System Health
+// ============================================================
+
+message SystemHealthRequest {}
+
+message SystemHealthResponse {
+  int32  active_sessions         = 1;
+  int64  redis_memory_bytes      = 2;
+  int32  postgres_active_conns   = 3;
+  int32  postgres_max_conns      = 4;
+  double error_rate_1min         = 5;
+  int32  push_subs_active        = 6;
+  int32  total_users             = 7;
+  int32  total_active_students   = 8;
+}
+
+// ============================================================
+// Service
+// ============================================================
+
+service AdminService {
+  // User Management
+  rpc CreateUser              (CreateUserRequest)              returns (GenericResponse);
+  rpc UpdateUser              (UpdateUserRequest)              returns (GenericResponse);
+  rpc DeactivateUser          (IdRequest)                      returns (GenericResponse);
+  rpc ReactivateUser          (IdRequest)                      returns (GenericResponse);
+  rpc BulkImportUsers         (BulkImportUsersRequest)         returns (BulkImportUsersResponse);
+  rpc ResetDeviceBinding      (ResetDeviceRequest)             returns (GenericResponse);
+  rpc ListUsers               (ListUsersRequest)               returns (ListUsersResponse);
+
+  // Departments
+  rpc CreateDepartment        (CreateDepartmentRequest)        returns (GenericResponse);
+  rpc ListDepartments         (GetConfigRequest)               returns (ListDepartmentsResponse);
+
+  // Courses
+  rpc CreateCourse            (CreateCourseRequest)            returns (GenericResponse);
+  rpc AssignProfessor         (AssignProfessorRequest)         returns (GenericResponse);
+  rpc ListCourses             (ListCoursesRequest)             returns (ListCoursesResponse);
+
+  // Enrollments
+  rpc BulkEnroll              (BulkEnrollRequest)              returns (BulkEnrollResponse);
+  rpc DropEnrollment          (IdRequest)                      returns (GenericResponse);
+  rpc ListEnrollments         (ListEnrollmentsRequest)         returns (ListEnrollmentsResponse);
+
+  // Schedules
+  rpc CreateSchedule          (CreateScheduleRequest)          returns (GenericResponse);
+  rpc CreateScheduleOverride  (CreateScheduleOverrideRequest)  returns (GenericResponse);
+
+  // Audit
+  rpc ListAuditLogs           (ListAuditLogsRequest)           returns (ListAuditLogsResponse);
+
+  // Config
+  rpc GetConfig               (GetConfigRequest)               returns (GetConfigResponse);
+  rpc UpdateConfig            (UpdateConfigRequest)            returns (GenericResponse);
+
+  // Health
+  rpc GetSystemHealth         (SystemHealthRequest)            returns (SystemHealthResponse);
+}

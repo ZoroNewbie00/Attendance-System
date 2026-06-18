@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.svelte-kit/
+.turbo/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Secrets — NEVER commit these
+infra/secrets/*.pem
+infra/secrets/*.key
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Go
+apps/backend/bin/
+apps/backend/tmp/
+
+# Docker volumes
+postgres_data/
+redis_data/
+minio_data/
+
+# Generated protobuf code
+gen/
+
+# Test coverage
+coverage/
+*.cover
+*.out
+
+# Logs
+*.log

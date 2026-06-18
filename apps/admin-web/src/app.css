@@ -1,0 +1,68 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+	html { @apply antialiased; }
+	body { @apply bg-slate-950 text-slate-100 font-sans; }
+}
+
+@layer components {
+	/* ── Dark theme admin design system ── */
+	.btn {
+		@apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm
+		       transition-all duration-200 ease-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950
+		       disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98];
+	}
+	.btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-500 focus:ring-indigo-400 shadow-lg shadow-indigo-900/30; }
+	.btn-outline { @apply btn border border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white; }
+	.btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-500 focus:ring-rose-400; }
+	.btn-ghost { @apply btn bg-transparent text-slate-400 hover:bg-slate-800 hover:text-white; }
+	.btn-sm { @apply px-3 py-1.5 text-xs; }
+
+	.card {
+		@apply bg-slate-900 rounded-2xl border border-slate-800 shadow-lg shadow-black/20
+		       transition-all duration-200 hover:border-slate-700;
+	}
+	.card-body { @apply p-5; }
+
+	.sidebar-link {
+		@apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium
+		       text-slate-400 hover:bg-slate-800 hover:text-white transition-all duration-150;
+	}
+	.sidebar-link-active {
+		@apply bg-indigo-900/40 text-indigo-300 border border-indigo-800/50;
+	}
+
+	.input {
+		@apply w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white
+		       placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent
+		       transition-all;
+	}
+
+	.table-container { @apply overflow-x-auto rounded-xl border border-slate-800; }
+	.table { @apply w-full text-sm text-left; }
+	.table thead { @apply bg-slate-800/60 text-slate-400 text-xs uppercase tracking-wider; }
+	.table th { @apply px-4 py-3 font-semibold; }
+	.table td { @apply px-4 py-3 border-t border-slate-800/50; }
+	.table tbody tr { @apply hover:bg-slate-800/40 transition-colors; }
+
+	.badge { @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold; }
+	.badge-success { @apply badge bg-emerald-900/40 text-emerald-400 border border-emerald-800/50; }
+	.badge-warning { @apply badge bg-amber-900/40 text-amber-400 border border-amber-800/50; }
+	.badge-danger { @apply badge bg-rose-900/40 text-rose-400 border border-rose-800/50; }
+	.badge-info { @apply badge bg-sky-900/40 text-sky-400 border border-sky-800/50; }
+
+	.stat-card {
+		@apply bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl border border-slate-700/50
+		       p-5 transition-all duration-200 hover:border-slate-600;
+	}
+}
+
+@layer utilities {
+	.font-numeric { @apply font-mono tabular-nums; }
+	.animate-fade-in { animation: fadeIn 0.2s ease-out; }
+	@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}

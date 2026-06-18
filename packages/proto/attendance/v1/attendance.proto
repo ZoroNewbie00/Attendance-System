@@ -1,0 +1,215 @@
+syntax = "proto3";
+package attendsync.attendance.v1;
+option go_package = "github.com/attendsync/backend/gen/go/attendance/v1;attendancev1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================
+// Session Lifecycle
+// ============================================================
+
+message StartSessionRequest {
+  string schedule_id                = 1;  // empty for ad-hoc [EDGE-4]
+  string course_id                  = 2;  // required for ad-hoc
+  double prof_latitude              = 3;
+  double prof_longitude             = 4;
+  double prof_accuracy              = 5;
+  int32  window_seconds             = 6;  // [EDGE-2] default 300, range 180-600
+  bool   is_adhoc                   = 7;  // [EDGE-4]
+  string adhoc_reason               = 8;
+  bool   reverify_enabled           = 9;  // [EDGE-5]
+  int32  reverify_interval_minutes  = 10;
+}
+
+message StartSessionResponse {
+  string                    session_id    = 1;
+  string                    session_token = 2;
+  google.protobuf.Timestamp expires_at    = 3;
+  string                    qr_payload    = 4;  // [EDGE-1] QR fallback data
+  int32                     total_enrolled = 5;
+}
+
+message CloseSessionRequest {
+  string session_id = 1;
+}
+
+message CloseSessionResponse {
+  bool   success        = 1;
+  int32  total_present  = 2;
+  int32  total_absent   = 3;
+  int32  total_flagged  = 4;
+  int32  total_manual   = 5;
+}
+
+// ============================================================
+// Mark Attendance
+// ============================================================
+
+message MarkAttendanceRequest {
+  string session_token      = 1;
+  string student_id         = 2;
+  double student_latitude   = 3;
+  double student_longitude  = 4;
+  double student_accuracy   = 5;
+  string device_fingerprint = 6;
+}
+
+message MarkAttendanceResponse {
+  bool            success         = 1;
+  string          status          = 2;  // PRESENT | REJECTED | FLAGGED
+  string          message         = 3;
+  double          distance_metres = 4;
+  repeated string flags           = 5;
+}
+
+// [EDGE-1] QR Fallback
+message MarkViaQRRequest {
+  string qr_payload        = 1;
+  string student_id        = 2;
+  double student_latitude  = 3;
+  double student_longitude = 4;
+  double student_accuracy  = 5;
+  string device_fingerprint = 6;
+}
+
+// [EDGE-3] Manual Add by Professor
+message ManualMarkRequest {
+  string session_id = 1;
+  string student_id = 2;
+  string reason     = 3;
+  string marked_by  = 4;  // professor_id
+}
+
+message ManualMarkResponse {
+  bool   success = 1;
+  string message = 2;
+}
+
+// ============================================================
+// [EDGE-5] Re-verification
+// ============================================================
+
+message ReverifyRequest {
+  string session_id        = 1;
+  string student_id        = 2;
+  double student_latitude  = 3;
+  double student_longitude = 4;
+  double student_accuracy  = 5;
+  int32  pulse_number      = 6;
+}
+
+message ReverifyResponse {
+  bool   success = 1;
+  string status  = 2;  // VERIFIED | FAILED
+  string message = 3;
+}
+
+// ============================================================
+// Real-Time Streaming
+// ============================================================
+
+message SessionEvent {
+  string                    event_type        = 1;
+  // SESSION_OPENED | SESSION_CLOSING_SOON | SESSION_CLOSED |
+  // STUDENT_MARKED | REVERIFY_PULSE | SESSION_EXTENDED
+  string                    session_id        = 2;
+  string                    course_id         = 3;
+  google.protobuf.Timestamp timestamp         = 4;
+  int32                     seconds_remaining = 5;
+  int32                     students_marked   = 6;
+  int32                     total_enrolled    = 7;
+  string                    qr_payload        = 8;  // [EDGE-1]
+  int32                     pulse_number      = 9;  // [EDGE-5]
+  string                    student_name      = 10; // for STUDENT_MARKED (professor view)
+}
+
+message WatchSessionRequest {
+  string course_id  = 1;
+  string student_id = 2;
+}
+
+// ============================================================
+// Session History
+// ============================================================
+
+message GetSessionHistoryRequest {
+  string course_id  = 1;
+  string student_id = 2;  // empty = all students (professor view)
+  string start_date = 3;  // ISO 8601
+  string end_date   = 4;
+  int32  page       = 5;
+  int32  page_size  = 6;
+}
+
+message AttendanceRecord {
+  string                    session_id        = 1;
+  string                    student_id        = 2;
+  string                    student_name      = 3;
+  string                    course_code       = 4;
+  string                    status            = 5;
+  double                    distance_metres   = 6;
+  string                    validation_method = 7;
+  repeated string           flags             = 8;
+  google.protobuf.Timestamp marked_at         = 9;
+  string                    override_note     = 10;
+}
+
+message GetSessionHistoryResponse {
+  repeated AttendanceRecord records    = 1;
+  int32                     total      = 2;
+  int32                     page       = 3;
+  int32                     page_size  = 4;
+}
+
+// ============================================================
+// Attendance Stats
+// ============================================================
+
+message GetAttendanceStatsRequest {
+  string course_id  = 1;
+  string student_id = 2;
+}
+
+message AttendanceStats {
+  string course_id         = 1;
+  string course_name       = 2;
+  int32  total_sessions    = 3;
+  int32  present_count     = 4;
+  int32  absent_count      = 5;
+  int32  excused_count     = 6;
+  int32  flagged_count     = 7;
+  int32  manual_count      = 8;
+  double attendance_pct    = 9;
+  int32  sessions_needed   = 10;  // to reach minimum %
+  bool   is_short          = 11;  // below minimum %
+}
+
+message GetAttendanceStatsResponse {
+  repeated AttendanceStats stats = 1;
+  double overall_pct             = 2;
+}
+
+// ============================================================
+// Service
+// ============================================================
+
+service AttendanceService {
+  // Session lifecycle
+  rpc StartSession          (StartSessionRequest)      returns (StartSessionResponse);
+  rpc CloseSession          (CloseSessionRequest)      returns (CloseSessionResponse);
+
+  // Student marking
+  rpc MarkAttendance        (MarkAttendanceRequest)    returns (MarkAttendanceResponse);
+  rpc MarkViaQR             (MarkViaQRRequest)         returns (MarkAttendanceResponse);
+  rpc ManualMark            (ManualMarkRequest)        returns (ManualMarkResponse);
+
+  // Re-verification [EDGE-5]
+  rpc SubmitReverification  (ReverifyRequest)          returns (ReverifyResponse);
+
+  // Real-time
+  rpc WatchSession          (WatchSessionRequest)      returns (stream SessionEvent);
+
+  // History & analytics
+  rpc GetSessionHistory     (GetSessionHistoryRequest) returns (GetSessionHistoryResponse);
+  rpc GetAttendanceStats    (GetAttendanceStatsRequest) returns (GetAttendanceStatsResponse);
+}

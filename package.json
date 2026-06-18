@@ -1,0 +1,32 @@
+{
+  "name": "attendsync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enterprise Proximity Attendance System",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "clean": "turbo clean",
+    "typecheck": "turbo typecheck",
+    "format": "prettier --write \"**/*.{ts,tsx,svelte,css,html,json,md}\"",
+    "proto:generate": "buf generate packages/proto",
+    "db:migrate": "docker exec -i attendsync-postgres-1 psql -U attendsync_user -d attendsync < infra/scripts/migrations/001_init.sql",
+    "db:seed": "docker exec -i attendsync-postgres-1 psql -U attendsync_user -d attendsync < infra/scripts/seed/seed.sql",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "keys:generate": "node infra/scripts/generate-keys.mjs"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.47.2",
+    "@bufbuild/protobuf": "^2.2.3",
+    "@bufbuild/protoc-gen-es": "^2.2.3",
+    "@connectrpc/protoc-gen-connect-es": "^1.6.0",
+    "prettier": "^3.4.2",
+    "prettier-plugin-svelte": "^3.3.3",
+    "turbo": "^2.3.4",
+    "typescript": "^5.7.3"
+  }
+}
