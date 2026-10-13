@@ -54,7 +54,7 @@ class ApiClient {
 		return !!this.accessToken;
 	}
 
-	private async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+	async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 		};

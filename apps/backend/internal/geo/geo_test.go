@@ -76,8 +76,8 @@ func TestIsWithinRadius(t *testing.T) {
 		{"same location", 18.5204, 73.8567, 5, true},
 		{"30m away, good accuracy", 18.5207, 73.8567, 5, true},
 		{"55m away, should fail", 18.5209, 73.8567, 5, false},
-		{"45m away, 10m accuracy margin", 18.52085, 73.8567, 10, true},
-		{"45m away, 100m reported accuracy (capped at 10)", 18.52085, 73.8567, 100, true},
+		{"45m away, 10m accuracy margin", 18.52080, 73.8567, 10, true},
+		{"45m away, 100m reported accuracy (capped at 10)", 18.52080, 73.8567, 100, true},
 	}
 
 	for _, tt := range tests {

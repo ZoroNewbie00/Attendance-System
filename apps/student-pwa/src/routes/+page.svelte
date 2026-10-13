@@ -131,6 +131,28 @@
 	</header>
 
 	<main class="max-w-lg mx-auto px-4 py-6 space-y-6">
+		<!-- Streak Card -->
+		<section>
+			<a href="/streak" class="card block hover:shadow-md transition-shadow">
+				<div class="card-body flex items-center gap-4 py-3.5">
+					<div class="w-12 h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0">
+						🔥
+					</div>
+					<div class="flex-1 min-w-0">
+						<p class="text-sm font-semibold text-text-primary">Your Attendance Streak</p>
+						<p class="text-xs text-text-muted mt-0.5">Keep attending to earn badges</p>
+					</div>
+					<div class="text-right flex-shrink-0">
+						<p class="text-2xl font-black text-orange-500">—</p>
+						<p class="text-xs text-text-muted">classes in a row</p>
+					</div>
+					<svg class="w-4 h-4 text-text-muted flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+					</svg>
+				</div>
+			</a>
+		</section>
+
 		<!-- Overall Attendance -->
 		<div class="card">
 			<div class="card-body flex items-center gap-4">
@@ -238,18 +260,20 @@
 	<!-- Bottom Navigation -->
 	<nav class="fixed bottom-0 left-0 right-0 glass border-t border-surface-border safe-bottom z-40">
 		<div class="max-w-lg mx-auto px-4 py-2 flex items-center justify-around">
-			<button class="flex flex-col items-center gap-0.5 py-1 px-3 text-primary-800">
+			<button onclick={() => goto('/')} class="flex flex-col items-center gap-0.5 py-1 px-3 text-primary-800">
 				<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
 					<path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
 				</svg>
 				<span class="text-[10px] font-semibold">Home</span>
 			</button>
-			<button onclick={() => goto('/history')} class="flex flex-col items-center gap-0.5 py-1 px-3 text-text-muted">
+			<button onclick={() => goto('/streak')} class="flex flex-col items-center gap-0.5 py-1 px-3 text-text-muted">
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-						d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+						d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+						d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" />
 				</svg>
-				<span class="text-[10px] font-medium">History</span>
+				<span class="text-[10px] font-medium">Streak</span>
 			</button>
 			<button onclick={() => goto('/leave')} class="flex flex-col items-center gap-0.5 py-1 px-3 text-text-muted">
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -258,12 +282,12 @@
 				</svg>
 				<span class="text-[10px] font-medium">Leave</span>
 			</button>
-			<button class="flex flex-col items-center gap-0.5 py-1 px-3 text-text-muted">
+			<button onclick={() => goto('/passkeys')} class="flex flex-col items-center gap-0.5 py-1 px-3 text-text-muted">
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-						d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+						d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
 				</svg>
-				<span class="text-[10px] font-medium">Profile</span>
+				<span class="text-[10px] font-medium">Passkeys</span>
 			</button>
 		</div>
 	</nav>

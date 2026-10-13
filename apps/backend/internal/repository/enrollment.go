@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -96,4 +97,59 @@ func (r *ScheduleRepo) IsScheduleCancelledToday(ctx context.Context, scheduleID 
 			  AND override_type = 'CANCEL'
 		)`, scheduleID).Scan(&exists)
 	return exists, err
+}
+
+// ScheduleStartWindow describes a schedule whose class is about to begin.
+// Used by the ICS auto-open worker to find sessions that need opening.
+type ScheduleStartWindow struct {
+	ScheduleID  string
+	ProfessorID string
+	CourseCode  string
+	StartTime   time.Time
+}
+
+// GetSchedulesStartingBetween returns active, non-cancelled schedules whose
+// class start time (today, in the schedule's day_of_week) falls within
+// [from, to]. Used to drive automatic session opening from imported timetables.
+func (r *ScheduleRepo) GetSchedulesStartingBetween(ctx context.Context, from, to time.Time) ([]ScheduleStartWindow, error) {
+	// We compare against "today's" start_time combined with the current date,
+	// restricted to schedules whose day_of_week matches today, and which don't
+	// already have an open or recently-closed session for today.
+	query := `
+		SELECT s.id, s.professor_id, c.course_code,
+		       (CURRENT_DATE + s.start_time)::timestamptz AS start_at
+		FROM schedules s
+		JOIN courses c ON s.course_id = c.id
+		LEFT JOIN auto_session_rules asr ON asr.schedule_id = s.id
+		WHERE s.is_active = TRUE
+		  AND s.day_of_week = EXTRACT(DOW FROM CURRENT_DATE)::smallint
+		  AND (CURRENT_DATE + s.start_time)::timestamptz BETWEEN $1 AND $2
+		  AND (asr.is_active IS NULL OR asr.is_active = TRUE)
+		  AND NOT EXISTS (
+		      SELECT 1 FROM schedule_overrides so
+		      WHERE so.original_schedule_id = s.id
+		        AND so.override_date = CURRENT_DATE
+		        AND so.override_type = 'CANCEL'
+		  )
+		  AND NOT EXISTS (
+		      SELECT 1 FROM attendance_sessions sess
+		      WHERE sess.schedule_id = s.id
+		        AND sess.initiated_at::date = CURRENT_DATE
+		  )`
+
+	rows, err := r.db.Query(ctx, query, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("querying schedules starting between: %w", err)
+	}
+	defer rows.Close()
+
+	var windows []ScheduleStartWindow
+	for rows.Next() {
+		var w ScheduleStartWindow
+		if err := rows.Scan(&w.ScheduleID, &w.ProfessorID, &w.CourseCode, &w.StartTime); err != nil {
+			continue
+		}
+		windows = append(windows, w)
+	}
+	return windows, rows.Err()
 }

@@ -15,8 +15,10 @@ import (
 	"github.com/attendsync/backend/internal/analytics"
 	"github.com/attendsync/backend/internal/auth"
 	"github.com/attendsync/backend/internal/leave"
+	"github.com/attendsync/backend/internal/middleware"
 	"github.com/attendsync/backend/internal/service/attendance"
 	"github.com/attendsync/backend/internal/service/authsvc"
+	"github.com/attendsync/backend/internal/storage"
 )
 
 // Router sets up all HTTP API routes.
@@ -26,6 +28,8 @@ type Router struct {
 	analyticsSvc  *analytics.Service
 	leaveSvc      *leave.Service
 	jwtManager    *auth.JWTManager
+	streamHub     *attendance.StreamHub
+	storageSvc    *storage.Client
 }
 
 // NewRouter creates a new HTTP API router.
@@ -35,6 +39,8 @@ func NewRouter(
 	analyticsSvc *analytics.Service,
 	leaveSvc *leave.Service,
 	jwtManager *auth.JWTManager,
+	streamHub *attendance.StreamHub,
+	storageSvc *storage.Client,
 ) *Router {
 	return &Router{
 		authSvc:       authSvc,
@@ -42,6 +48,8 @@ func NewRouter(
 		analyticsSvc:  analyticsSvc,
 		leaveSvc:      leaveSvc,
 		jwtManager:    jwtManager,
+		streamHub:     streamHub,
+		storageSvc:    storageSvc,
 	}
 }
 
@@ -76,6 +84,8 @@ func (rt *Router) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/leave/{requestId}/reject", rt.withAuth(rt.handleRejectLeave))
 	mux.HandleFunc("GET /api/leave/pending", rt.withAuth(rt.handleGetPendingLeaves))
 	mux.HandleFunc("GET /api/leave/my-requests", rt.withAuth(rt.handleGetMyLeaves))
+	mux.HandleFunc("POST /api/leave/upload-document", rt.withAuth(rt.handleUploadLeaveDocument))
+	mux.HandleFunc("GET /api/leave/document/{key...}", rt.withAuth(rt.handleGetLeaveDocumentURL))
 
 	// Push
 	mux.HandleFunc("POST /api/push/register", rt.withAuth(rt.handleRegisterPush))
@@ -112,6 +122,9 @@ func (rt *Router) withAuth(next http.HandlerFunc) http.HandlerFunc {
 		// Inject user info into context
 		ctx := context.WithValue(r.Context(), userIDKey, claims.UserID)
 		ctx = context.WithValue(ctx, userRoleKey, claims.Role)
+		// The service layer reads identity via middleware.GetClaims, so the
+		// claims must also be stored under the key that helper looks up.
+		ctx = context.WithValue(ctx, middleware.UserClaimsKey, claims)
 		next(w, r.WithContext(ctx))
 	}
 }
@@ -129,6 +142,20 @@ func getUserID(r *http.Request) string {
 		return v
 	}
 	return ""
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func derefInt(i *int) int {
+	if i == nil {
+		return 0
+	}
+	return *i
 }
 
 func getUserRole(r *http.Request) string {
@@ -160,7 +187,11 @@ func (rt *Router) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := rt.authSvc.Login(r.Context(), req.CollegeID, req.Password, req.DeviceFingerprint, extractClientIP(r))
+	result, err := rt.authSvc.Login(r.Context(), &authsvc.LoginRequest{
+		CollegeID:         req.CollegeID,
+		Password:          req.Password,
+		DeviceFingerprint: req.DeviceFingerprint,
+	})
 	if err != nil {
 		slog.Warn("login failed", "college_id", req.CollegeID, "error", err)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"message": "Invalid credentials"})
@@ -181,7 +212,9 @@ func (rt *Router) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := rt.authSvc.RefreshToken(r.Context(), req.RefreshToken, extractClientIP(r))
+	result, err := rt.authSvc.RefreshToken(r.Context(), &authsvc.RefreshTokenRequest{
+		RefreshToken: req.RefreshToken,
+	})
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"message": err.Error()})
 		return
@@ -202,8 +235,7 @@ func (rt *Router) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetProfile(w http.ResponseWriter, r *http.Request) {
-	userID := getUserID(r)
-	profile, err := rt.authSvc.GetProfile(r.Context(), userID)
+	profile, err := rt.authSvc.GetProfile(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"message": "User not found"})
 		return
@@ -230,13 +262,13 @@ func (rt *Router) handleMarkAttendance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := rt.attendanceSvc.MarkAttendance(r.Context(), getUserID(r), &attendance.MarkRequest{
+	result, err := rt.attendanceSvc.MarkAttendance(r.Context(), &attendance.MarkAttendanceRequest{
 		SessionToken:      req.SessionToken,
-		Latitude:          req.Latitude,
-		Longitude:         req.Longitude,
-		Accuracy:          req.Accuracy,
+		StudentID:         getUserID(r),
+		StudentLatitude:   req.Latitude,
+		StudentLongitude:  req.Longitude,
+		StudentAccuracy:   req.Accuracy,
 		DeviceFingerprint: req.DeviceFingerprint,
-		ClientIP:          extractClientIP(r),
 	})
 	if err != nil {
 		slog.Warn("mark attendance failed", "student_id", getUserID(r), "error", err)
@@ -262,7 +294,13 @@ func (rt *Router) handleMarkViaQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := rt.attendanceSvc.MarkViaQR(r.Context(), getUserID(r), req.QRData, req.Latitude, req.Longitude, req.Accuracy, req.DeviceFingerprint)
+	result, err := rt.attendanceSvc.MarkViaQR(r.Context(), &attendance.MarkViaQRRequest{
+		QRData:            req.QRData,
+		StudentLatitude:   req.Latitude,
+		StudentLongitude:  req.Longitude,
+		StudentAccuracy:   req.Accuracy,
+		DeviceFingerprint: req.DeviceFingerprint,
+	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
@@ -288,7 +326,14 @@ func (rt *Router) handleMarkOffline(w http.ResponseWriter, r *http.Request) {
 	}
 
 	queuedAt, _ := time.Parse(time.RFC3339, req.QueuedAt)
-	result, err := rt.attendanceSvc.MarkAttendanceOffline(r.Context(), getUserID(r), req.SessionToken, req.Latitude, req.Longitude, req.Accuracy, req.DeviceFingerprint, queuedAt)
+	result, err := rt.attendanceSvc.MarkAttendanceOffline(r.Context(), &attendance.OfflineMarkRequest{
+		SessionToken:      req.SessionToken,
+		StudentLatitude:   req.Latitude,
+		StudentLongitude:  req.Longitude,
+		StudentAccuracy:   req.Accuracy,
+		DeviceFingerprint: req.DeviceFingerprint,
+		QueuedAt:          queuedAt,
+	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
@@ -298,8 +343,10 @@ func (rt *Router) handleMarkOffline(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetHistory(w http.ResponseWriter, r *http.Request) {
-	courseID := r.URL.Query().Get("course_id")
-	result, err := rt.attendanceSvc.GetAttendanceHistory(r.Context(), getUserID(r), courseID)
+	result, err := rt.attendanceSvc.GetAttendanceHistory(r.Context(), &attendance.HistoryRequest{
+		CourseID:  r.URL.Query().Get("course_id"),
+		PageToken: r.URL.Query().Get("page_token"),
+	})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"message": "Failed to fetch history"})
 		return
@@ -349,17 +396,17 @@ func (rt *Router) handleStartSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := rt.attendanceSvc.StartSession(r.Context(), getUserID(r), &attendance.StartSessionRequest{
-		ScheduleID:              req.ScheduleID,
+	result, err := rt.attendanceSvc.StartSession(r.Context(), &attendance.StartSessionRequest{
+		ScheduleID:              derefString(req.ScheduleID),
 		CourseID:                req.CourseID,
 		ProfLatitude:            req.ProfLatitude,
 		ProfLongitude:           req.ProfLongitude,
 		ProfAccuracy:            req.ProfAccuracy,
-		WindowSeconds:           req.WindowSeconds,
+		WindowSeconds:           int32(req.WindowSeconds),
 		IsAdhoc:                 req.IsAdhoc,
-		AdhocReason:             req.AdhocReason,
+		AdhocReason:             derefString(req.AdhocReason),
 		ReverifyEnabled:         req.ReverifyEnabled,
-		ReverifyIntervalMinutes: req.ReverifyIntervalMinutes,
+		ReverifyIntervalMinutes: int32(derefInt(req.ReverifyIntervalMinutes)),
 	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
@@ -376,8 +423,9 @@ func (rt *Router) handleCloseSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionID := r.PathValue("sessionId")
-	result, err := rt.attendanceSvc.CloseSession(r.Context(), sessionID, getUserID(r))
+	result, err := rt.attendanceSvc.CloseSession(r.Context(), &attendance.CloseSessionRequest{
+		SessionID: r.PathValue("sessionId"),
+	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
@@ -405,7 +453,12 @@ func (rt *Router) handleManualMark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := rt.attendanceSvc.ManualMark(r.Context(), req.SessionID, req.StudentID, getUserID(r), req.Reason)
+	_, err := rt.attendanceSvc.ManualMark(r.Context(), &attendance.ManualMarkRequest{
+		SessionID: req.SessionID,
+		StudentID: req.StudentID,
+		Reason:    req.Reason,
+		MarkedBy:  getUserID(r),
+	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
@@ -439,7 +492,7 @@ func (rt *Router) handleSSEStream(w http.ResponseWriter, r *http.Request) {
 		Done:      make(chan struct{}),
 	}
 
-	hub := rt.attendanceSvc.GetStreamHub()
+	hub := rt.streamHub
 	hub.Register(client)
 	defer hub.Unregister(client)
 
@@ -591,6 +644,83 @@ func (rt *Router) handleGetMyLeaves(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"requests": requests})
 }
 
+const maxLeaveDocumentSize = 10 << 20 // 10MB
+
+var allowedLeaveDocumentTypes = map[string]bool{
+	"application/pdf": true,
+	"image/jpeg":      true,
+	"image/png":       true,
+}
+
+// handleUploadLeaveDocument accepts a multipart file upload and stores it in
+// object storage, returning the key to pass as document_url when submitting
+// the leave request.
+func (rt *Router) handleUploadLeaveDocument(w http.ResponseWriter, r *http.Request) {
+	if rt.storageSvc == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"message": "Document storage is not configured"})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxLeaveDocumentSize)
+	if err := r.ParseMultipartForm(maxLeaveDocumentSize); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"message": "File too large or invalid upload (max 10MB)"})
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"message": "Missing file field"})
+		return
+	}
+	defer file.Close()
+
+	contentType := header.Header.Get("Content-Type")
+	if !allowedLeaveDocumentTypes[contentType] {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"message": "Only PDF, JPEG, or PNG files are allowed"})
+		return
+	}
+
+	objectKey, err := rt.storageSvc.UploadDocument(r.Context(), getUserID(r), header.Filename, file, header.Size, contentType)
+	if err != nil {
+		slog.Error("leave document upload failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"message": "Failed to upload document"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"document_url": objectKey})
+}
+
+// handleGetLeaveDocumentURL returns a short-lived presigned link to view a
+// leave request's supporting document — only to the student who owns the
+// request or a professor/admin reviewing it.
+func (rt *Router) handleGetLeaveDocumentURL(w http.ResponseWriter, r *http.Request) {
+	if rt.storageSvc == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"message": "Document storage is not configured"})
+		return
+	}
+
+	key := r.PathValue("key")
+	leaveReq, err := rt.leaveSvc.GetByDocumentKey(r.Context(), key)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"message": "Document not found"})
+		return
+	}
+
+	role := getUserRole(r)
+	if leaveReq.StudentID != getUserID(r) && role != "PROFESSOR" && role != "ADMIN" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"message": "Not authorized to view this document"})
+		return
+	}
+
+	url, err := rt.storageSvc.PresignedGetURL(r.Context(), key, 10*time.Minute)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"message": "Failed to generate document link"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"url": url})
+}
+
 // ════════════════════════════════════════════════════════════════════
 // Push Handlers
 // ════════════════════════════════════════════════════════════════════
@@ -608,7 +738,11 @@ func (rt *Router) handleRegisterPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rt.authSvc.RegisterPushSubscription(r.Context(), getUserID(r), req.Endpoint, req.P256dh, req.Auth)
+	rt.authSvc.RegisterPushSubscription(r.Context(), &authsvc.PushSubscription{
+		Endpoint: req.Endpoint,
+		P256dh:   req.P256dh,
+		Auth:     req.Auth,
+	})
 	writeJSON(w, http.StatusOK, map[string]string{"message": "Push subscription registered"})
 }
 
@@ -625,22 +759,4 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
-}
-
-func extractClientIP(r *http.Request) string {
-	// Rightmost X-Forwarded-For (safe behind reverse proxy)
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[len(parts)-1])
-	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return xri
-	}
-	// Strip port from RemoteAddr
-	addr := r.RemoteAddr
-	if idx := strings.LastIndex(addr, ":"); idx != -1 {
-		return addr[:idx]
-	}
-	return addr
 }

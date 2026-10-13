@@ -203,7 +203,16 @@
 					<p class="text-xs text-text-secondary">Faculty Dashboard</p>
 				</div>
 			</div>
-			<button onclick={handleLogout} class="btn-ghost text-sm">Logout</button>
+			<div class="flex items-center gap-2">
+				<button onclick={() => goto('/calendar-import')} class="btn-ghost text-sm flex items-center gap-1.5">
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+							d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+					</svg>
+					Import Calendar
+				</button>
+				<button onclick={handleLogout} class="btn-ghost text-sm">Logout</button>
+			</div>
 		</div>
 	</header>
 
@@ -336,14 +345,34 @@
 					</div>
 
 					<!-- QR Code display area -->
-					<div class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center mb-6">
-						<p class="text-sm text-text-muted mb-2">Show this QR to students without network</p>
+					<div class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center mb-6">
+						<p class="text-sm text-text-muted mb-3">Show this QR to students without push notifications</p>
 						<div class="w-48 h-48 mx-auto bg-slate-100 rounded-xl flex items-center justify-center">
 							<p class="text-xs text-text-muted font-mono break-all px-4">
 								{activeSession.qrPayload.slice(0, 40)}...
 							</p>
 						</div>
 						<p class="text-[10px] text-text-muted mt-2 font-mono">Session: {activeSession.sessionId.slice(0, 8)}</p>
+
+						<!-- Fullscreen QR projector button -->
+						<a
+							href={`/qr?session_id=${activeSession.sessionId}`}
+							target="_blank"
+							rel="noopener noreferrer"
+							onclick={() => {
+								if (!activeSession) return;
+								sessionStorage.setItem(`qr:${activeSession.sessionId}`, activeSession.qrPayload);
+								sessionStorage.setItem(`qr_exp:${activeSession.sessionId}`, activeSession.expiresAt.toISOString());
+								sessionStorage.setItem(`qr_enrolled:${activeSession.sessionId}`, String(activeSession.totalEnrolled));
+							}}
+							class="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white text-sm rounded-xl font-medium hover:bg-slate-700 transition-colors"
+						>
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+									d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+							</svg>
+							Show on Projector (Fullscreen)
+						</a>
 					</div>
 
 					<!-- Action Buttons -->

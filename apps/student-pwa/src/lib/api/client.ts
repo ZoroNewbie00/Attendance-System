@@ -54,7 +54,7 @@ class ApiClient {
 		return !!this.accessToken;
 	}
 
-	private async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+	async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 		};
@@ -301,6 +301,30 @@ class ApiClient {
 	}
 
 	// ── Leave Request Endpoints ─────────────────────────────────────
+
+	// Multipart upload, so it bypasses request()'s JSON body handling.
+	async uploadLeaveDocument(file: File): Promise<{ document_url: string }> {
+		const headers: Record<string, string> = {};
+		if (this.accessToken) {
+			headers['Authorization'] = `Bearer ${this.accessToken}`;
+		}
+
+		const form = new FormData();
+		form.append('file', file);
+
+		const response = await fetch(`${API_BASE}/api/leave/upload-document`, {
+			method: 'POST',
+			headers,
+			body: form,
+		});
+
+		if (!response.ok) {
+			const error = await response.json().catch(() => ({ message: 'Upload failed' }));
+			throw new Error(error.message || `HTTP ${response.status}`);
+		}
+
+		return response.json();
+	}
 
 	async submitLeaveRequest(data: {
 		course_id: string;

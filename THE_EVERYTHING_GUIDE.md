@@ -80,7 +80,7 @@ To actively edit code, run the databases in Docker and the apps directly on your
 
 **1. Start Infrastructure (Postgres, Redis, MinIO, Envoy):**
 ```bash
-docker compose up -d postgres redis minio envoy
+docker compose stop backend; docker compose up -d postgres redis minio envoy
 ```
 
 **2. Run the Database Migrations:**
@@ -88,9 +88,10 @@ The Docker entrypoint automatically runs `infra/scripts/migrations/*.sql` on the
 
 **3. Start the Go Backend:**
 ```bash
-go run cmd/server/main.go
+cd apps/backend && JWT_PRIVATE_KEY_PATH=../../infra/secrets/jwt_private.pem JWT_PUBLIC_KEY_PATH=../../infra/secrets/jwt_public.pem go run ./cmd/server
 ```
 *The backend will boot up on port `8080` (gRPC) and `8081` (HTTP/REST).*
+*Stopping the Docker backend first prevents it from occupying these ports while the local Go backend is running.*
 
 **4. Start the Frontends:**
 In a separate terminal, use Turborepo to boot all 3 SvelteKit apps simultaneously with hot-reloading:

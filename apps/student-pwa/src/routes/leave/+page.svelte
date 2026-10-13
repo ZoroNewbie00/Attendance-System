@@ -20,6 +20,7 @@
 	let isSubmitting = $state(false);
 	let error = $state('');
 	let successMsg = $state('');
+	let courses = $state<Array<{ id: string; label: string }>>([]);
 
 	// Form fields
 	let courseId = $state('');
@@ -27,11 +28,30 @@
 	let startDate = $state('');
 	let endDate = $state('');
 	let reason = $state('');
+	let documentUrl = $state('');
+	let documentName = $state('');
+	let isUploadingDoc = $state(false);
 
 	onMount(async () => {
 		if (!api.isAuthenticated()) { goto('/login'); return; }
-		await loadRequests();
+		await Promise.all([loadCourses(), loadRequests()]);
 	});
+
+	async function loadCourses() {
+		try {
+			const data = await api.getAttendanceStats();
+			courses = (data.summaries ?? []).map((summary) => ({
+				id: summary.course_id,
+				label: summary.course_name,
+			}));
+			if (courses.length > 0 && !courseId) {
+				courseId = courses[0].id;
+			}
+		} catch (err) {
+			courses = [];
+			courseId = '';
+		}
+	}
 
 	async function loadRequests() {
 		isLoading = true;
@@ -43,6 +63,30 @@
 		} finally {
 			isLoading = false;
 		}
+	}
+
+	async function handleFileSelect(e: Event) {
+		const input = e.target as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		isUploadingDoc = true;
+		error = '';
+		try {
+			const result = await api.uploadLeaveDocument(file);
+			documentUrl = result.document_url;
+			documentName = file.name;
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to upload document';
+			input.value = '';
+		} finally {
+			isUploadingDoc = false;
+		}
+	}
+
+	function clearDocument() {
+		documentUrl = '';
+		documentName = '';
 	}
 
 	async function handleSubmit(e: Event) {
@@ -62,10 +106,12 @@
 				start_date: startDate,
 				end_date: endDate,
 				reason,
+				document_url: documentUrl || undefined,
 			});
 			successMsg = 'Leave request submitted successfully!';
 			showForm = false;
 			courseId = ''; reason = ''; startDate = ''; endDate = '';
+			clearDocument();
 			await loadRequests();
 			setTimeout(() => successMsg = '', 3000);
 		} catch (err) {
@@ -134,8 +180,18 @@
 				<h2 class="text-base font-semibold text-slate-800">Submit Leave Request</h2>
 
 				<div>
-					<label for="leave-course" class="block text-sm font-medium text-slate-500 mb-1">Course ID</label>
-					<input id="leave-course" type="text" bind:value={courseId} placeholder="e.g. course-1" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400" />
+					<label for="leave-course" class="block text-sm font-medium text-slate-500 mb-1">Course</label>
+					{#if courses.length > 0}
+						<select id="leave-course" bind:value={courseId} class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400">
+							<option value="">Select your course</option>
+							{#each courses as course}
+								<option value={course.id}>{course.label}</option>
+							{/each}
+						</select>
+					{:else}
+						<input id="leave-course" type="text" value={courseId} readonly placeholder="No enrolled courses found" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 text-slate-500 cursor-not-allowed" />
+					{/if}
+					<p class="mt-1 text-xs text-slate-400">Use one of your enrolled courses; course codes like CS301 are not valid leave request IDs.</p>
 				</div>
 
 				<div>
@@ -164,7 +220,23 @@
 					<textarea id="leave-reason" bind:value={reason} rows="3" placeholder="Describe the reason for your leave..." class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none" />
 				</div>
 
-				<button type="submit" disabled={isSubmitting} class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
+				<div>
+					<label for="leave-document" class="block text-sm font-medium text-slate-500 mb-1">Supporting document (optional)</label>
+					{#if documentName}
+						<div class="flex items-center justify-between px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50">
+							<span class="truncate text-slate-700">📎 {documentName}</span>
+							<button type="button" onclick={clearDocument} class="text-slate-400 hover:text-red-500 ml-2">✕</button>
+						</div>
+					{:else}
+						<input id="leave-document" type="file" accept="application/pdf,image/jpeg,image/png" disabled={isUploadingDoc} onchange={handleFileSelect} class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-600 hover:file:bg-indigo-100" />
+						{#if isUploadingDoc}
+							<p class="text-xs text-slate-400 mt-1">Uploading…</p>
+						{/if}
+					{/if}
+					<p class="text-xs text-slate-400 mt-1">PDF, JPEG, or PNG, up to 10MB</p>
+				</div>
+
+				<button type="submit" disabled={isSubmitting || isUploadingDoc} class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
 					{isSubmitting ? 'Submitting...' : 'Submit Request'}
 				</button>
 			</form>

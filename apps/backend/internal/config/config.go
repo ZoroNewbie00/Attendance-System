@@ -52,6 +52,28 @@ type Config struct {
 	S3AccessKey string
 	S3SecretKey string
 	S3Region    string
+
+	// WebAuthn / Passkeys
+	WebAuthnRPID   string // e.g. "attendsync.spit.ac.in"
+	WebAuthnRPName string // e.g. "AttendSync — SPIT"
+	WebAuthnOrigin string // e.g. "https://attendsync.spit.ac.in"
+
+	// SSO — Microsoft Entra ID
+	MicrosoftClientID     string
+	MicrosoftClientSecret string
+	MicrosoftTenantID     string
+	MicrosoftRedirectURI  string
+
+	// SSO — Google Workspace
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURI  string
+
+	// SSO allowed institutional email domains (e.g. "spit.ac.in")
+	SSOAllowedDomains []string
+
+	// Feature flags
+	RiskEngineLeadMinutes int // minutes before class to auto-open session (ICS)
 }
 
 // Load reads configuration from environment variables.
@@ -81,6 +103,26 @@ func Load() (*Config, error) {
 			getEnv("FACULTY_WEB_URL", "http://localhost:3001"),
 			getEnv("ADMIN_WEB_URL", "http://localhost:3002"),
 		},
+
+		// WebAuthn / Passkeys
+		WebAuthnRPID:   getEnv("WEBAUTHN_RP_ID", "localhost"),
+		WebAuthnRPName: getEnv("WEBAUTHN_RP_NAME", "AttendSync"),
+		WebAuthnOrigin: getEnv("WEBAUTHN_ORIGIN", "http://localhost:3000"),
+
+		// SSO — Microsoft Entra ID
+		MicrosoftClientID:     getEnv("MICROSOFT_CLIENT_ID", ""),
+		MicrosoftClientSecret: getEnv("MICROSOFT_CLIENT_SECRET", ""),
+		MicrosoftTenantID:     getEnv("MICROSOFT_TENANT_ID", ""),
+		MicrosoftRedirectURI:  getEnv("MICROSOFT_REDIRECT_URI", "http://localhost:8081/api/sso/callback?provider=microsoft"),
+
+		// SSO — Google Workspace
+		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
+		GoogleRedirectURI:  getEnv("GOOGLE_REDIRECT_URI", "http://localhost:8081/api/sso/callback?provider=google"),
+
+		SSOAllowedDomains: splitNonEmpty(getEnv("SSO_ALLOWED_DOMAINS", "spit.ac.in")),
+
+		RiskEngineLeadMinutes: getEnvInt("AUTO_OPEN_LEAD_MINUTES", 2),
 	}
 
 	// Load JWT keys
@@ -126,6 +168,33 @@ func getEnvInt(key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// splitNonEmpty splits a comma-separated string and trims whitespace,
+// dropping any empty entries.
+func splitNonEmpty(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var out []string
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i == len(s) || s[i] == ',' {
+			part := s[start:i]
+			// trim spaces
+			for len(part) > 0 && part[0] == ' ' {
+				part = part[1:]
+			}
+			for len(part) > 0 && part[len(part)-1] == ' ' {
+				part = part[:len(part)-1]
+			}
+			if part != "" {
+				out = append(out, part)
+			}
+			start = i + 1
+		}
+	}
+	return out
 }
 
 func mustGetEnv(key string) string {

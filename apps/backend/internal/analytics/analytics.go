@@ -27,19 +27,19 @@ func NewService(db *pgxpool.Pool) *Service {
 
 // CourseSummary holds per-course attendance stats for a student.
 type CourseSummary struct {
-	CourseID       string
-	CourseName     string
-	CourseCode     string
-	TotalSessions  int
-	PresentCount   int
-	AbsentCount    int
-	ExcusedCount   int
-	FlaggedCount   int
-	ManualCount    int
-	AttendancePct  float64
-	IsShort        bool
-	SessionsNeeded int // how many more classes to reach 75%
-	Trend          string // "IMPROVING", "DECLINING", "STABLE"
+	CourseID       string  `json:"course_id"`
+	CourseName     string  `json:"course_name"`
+	CourseCode     string  `json:"course_code"`
+	TotalSessions  int     `json:"total_sessions"`
+	PresentCount   int     `json:"present_count"`
+	AbsentCount    int     `json:"absent_count"`
+	ExcusedCount   int     `json:"excused_count"`
+	FlaggedCount   int     `json:"flagged_count"`
+	ManualCount    int     `json:"manual_count"`
+	AttendancePct  float64 `json:"attendance_pct"`
+	IsShort        bool    `json:"is_short"`
+	SessionsNeeded int     `json:"sessions_needed"` // how many more classes to reach 75%
+	Trend          string  `json:"trend"`           // "IMPROVING", "DECLINING", "STABLE"
 }
 
 // GetStudentSummary returns per-course attendance stats for a student.
@@ -117,37 +117,37 @@ func (s *Service) GetStudentSummary(ctx context.Context, studentID string) ([]Co
 
 // CourseAnalytics holds aggregate stats for a course.
 type CourseAnalytics struct {
-	CourseID           string
-	CourseName         string
-	TotalSessions      int
-	AvgAttendancePct   float64
-	TotalStudents      int
-	StudentsAtRisk     int   // below 75%
-	MostAbsentStudents []StudentRisk
-	DayWiseBreakdown   []DayStats
+	CourseID           string        `json:"course_id"`
+	CourseName         string        `json:"course_name"`
+	TotalSessions      int           `json:"total_sessions"`
+	AvgAttendancePct   float64       `json:"avg_attendance_pct"`
+	TotalStudents      int           `json:"total_students"`
+	StudentsAtRisk     int           `json:"students_at_risk"` // below 75%
+	MostAbsentStudents []StudentRisk `json:"most_absent_students"`
+	DayWiseBreakdown   []DayStats    `json:"day_wise_breakdown"`
 }
 
 // StudentRisk represents a student at risk of attendance shortage.
 type StudentRisk struct {
-	StudentID   string
-	StudentName string
-	CollegeID   string
-	Present     int
-	Total       int
-	Pct         float64
-	Needed      int
+	StudentID   string  `json:"student_id"`
+	StudentName string  `json:"student_name"`
+	CollegeID   string  `json:"college_id"`
+	Present     int     `json:"present"`
+	Total       int     `json:"total"`
+	Pct         float64 `json:"pct"`
+	Needed      int     `json:"needed"`
 }
 
 // DayStats holds per-day attendance stats.
 type DayStats struct {
-	Date        time.Time
-	SessionID   string
-	Present     int
-	Absent      int
-	Flagged     int
-	Manual      int
-	Total       int
-	Pct         float64
+	Date      time.Time `json:"date"`
+	SessionID string    `json:"session_id"`
+	Present   int       `json:"present"`
+	Absent    int       `json:"absent"`
+	Flagged   int       `json:"flagged"`
+	Manual    int       `json:"manual"`
+	Total     int       `json:"total"`
+	Pct       float64   `json:"pct"`
 }
 
 // GetCourseAnalytics returns full analytics for a course.

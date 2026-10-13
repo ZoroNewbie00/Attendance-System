@@ -36,11 +36,15 @@ class AdminApiClient {
 		}
 	}
 
+	getAccessToken(): string | null {
+		return this.accessToken;
+	}
+
 	isAuthenticated(): boolean {
 		return !!this.accessToken;
 	}
 
-	private async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+	async request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
 		const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 		if (this.accessToken) {
 			headers['Authorization'] = `Bearer ${this.accessToken}`;

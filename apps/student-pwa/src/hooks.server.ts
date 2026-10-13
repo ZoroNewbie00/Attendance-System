@@ -21,11 +21,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 			const response = await fetch(targetURL, {
 				method: event.request.method,
 				headers,
+				// Stream the raw body through instead of round-tripping it via
+				// .text() — that decoded/re-encoded as UTF-8 and silently
+				// corrupted binary bodies like multipart file uploads.
 				body: event.request.method !== 'GET' && event.request.method !== 'HEAD'
-					? await event.request.text()
+					? event.request.body
 					: undefined,
 				// @ts-ignore — duplex needed for streaming
 				duplex: 'half',
+				// Relay redirects (e.g. SSO) to the browser instead of the
+				// server following them itself.
+				redirect: 'manual',
 			});
 
 			// For SSE streams, pipe the response directly
@@ -41,12 +47,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 				});
 			}
 
+			// Forward every header from the backend (Location for redirects,
+			// Set-Cookie, etc.) instead of only Content-Type/Cache-Control —
+			// dropping the rest silently broke redirect-based flows like SSO.
+			const outHeaders = new Headers(response.headers);
+			if (!outHeaders.has('Content-Type')) outHeaders.set('Content-Type', 'application/json');
+			if (!outHeaders.has('Cache-Control')) outHeaders.set('Cache-Control', 'no-store');
+
 			return new Response(response.body, {
 				status: response.status,
-				headers: {
-					'Content-Type': response.headers.get('Content-Type') || 'application/json',
-					'Cache-Control': response.headers.get('Cache-Control') || 'no-store',
-				},
+				headers: outHeaders,
 			});
 		} catch (err) {
 			console.error('API proxy error:', err);

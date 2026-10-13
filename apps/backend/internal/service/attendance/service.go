@@ -89,11 +89,11 @@ type StartSessionRequest struct {
 
 // StartSessionResponse mirrors the proto message.
 type StartSessionResponse struct {
-	SessionID     string
-	SessionToken  string
-	ExpiresAt     time.Time
-	QRPayload     string
-	TotalEnrolled int32
+	SessionID     string    `json:"session_id"`
+	SessionToken  string    `json:"session_token"`
+	ExpiresAt     time.Time `json:"expires_at"`
+	QRPayload     string    `json:"qr_payload"`
+	TotalEnrolled int32     `json:"total_enrolled"`
 }
 
 func (s *Service) StartSession(ctx context.Context, req *StartSessionRequest) (*StartSessionResponse, error) {
@@ -292,11 +292,11 @@ type MarkAttendanceRequest struct {
 }
 
 type MarkAttendanceResponse struct {
-	Success        bool
-	Status         string
-	Message        string
-	DistanceMetres float64
-	Flags          []string
+	Success        bool     `json:"success"`
+	Status         string   `json:"status"`
+	Message        string   `json:"message"`
+	DistanceMetres float64  `json:"distance_metres"`
+	Flags          []string `json:"flags"`
 }
 
 func (s *Service) MarkAttendance(ctx context.Context, req *MarkAttendanceRequest) (*MarkAttendanceResponse, error) {
@@ -466,8 +466,8 @@ type ManualMarkRequest struct {
 }
 
 type ManualMarkResponse struct {
-	Success bool
-	Message string
+	Success bool   `json:"success"`
+	Message string `json:"message"`
 }
 
 func (s *Service) ManualMark(ctx context.Context, req *ManualMarkRequest) (*ManualMarkResponse, error) {
@@ -543,11 +543,11 @@ type CloseSessionRequest struct {
 }
 
 type CloseSessionResponse struct {
-	Success      bool
-	TotalPresent int32
-	TotalAbsent  int32
-	TotalFlagged int32
-	TotalManual  int32
+	Success      bool  `json:"success"`
+	TotalPresent int32 `json:"total_present"`
+	TotalAbsent  int32 `json:"total_absent"`
+	TotalFlagged int32 `json:"total_flagged"`
+	TotalManual  int32 `json:"total_manual"`
 }
 
 func (s *Service) CloseSession(ctx context.Context, req *CloseSessionRequest) (*CloseSessionResponse, error) {

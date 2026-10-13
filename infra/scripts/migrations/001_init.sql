@@ -236,24 +236,11 @@ CREATE TABLE IF NOT EXISTS attendance_overrides (
 -- ============================================================
 -- Leave Requests
 -- ============================================================
-CREATE TABLE IF NOT EXISTS leave_requests (
-    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    student_id         UUID NOT NULL REFERENCES users(id),
-    course_id          UUID NOT NULL REFERENCES courses(id),
-    leave_type         leave_type NOT NULL,
-    start_date         DATE NOT NULL,
-    end_date           DATE NOT NULL,
-    reason             TEXT NOT NULL CHECK (length(reason) <= 1000),
-    document_url       TEXT,
-    document_filename  VARCHAR(255),
-    status             leave_status DEFAULT 'PENDING',
-    reviewed_by        UUID REFERENCES users(id),
-    review_note        TEXT,
-    submitted_at       TIMESTAMPTZ DEFAULT NOW(),
-    reviewed_at        TIMESTAMPTZ,
-    attendance_log_ids UUID[],
-    CHECK (end_date >= start_date)
-);
+-- The leave_requests table is defined in 002_leave_requests.sql, which is the
+-- shape the application code and the web clients use (session_id, request_type,
+-- created_at). It previously lived here too, but because both statements are
+-- CREATE TABLE IF NOT EXISTS, this one won and silently shadowed 002, leaving
+-- every leave query broken against columns that did not exist.
 
 -- ============================================================
 -- Push Subscriptions (Web Push API / VAPID)
@@ -347,8 +334,6 @@ CREATE INDEX IF NOT EXISTS idx_sessions_course ON attendance_sessions(course_id)
 CREATE INDEX IF NOT EXISTS idx_sessions_professor ON attendance_sessions(professor_id, status);
 CREATE INDEX IF NOT EXISTS idx_schedules_course_day ON schedules(course_id, day_of_week) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_schedule_overrides_date ON schedule_overrides(override_date);
-CREATE INDEX IF NOT EXISTS idx_leave_requests_student ON leave_requests(student_id, status);
-CREATE INDEX IF NOT EXISTS idx_leave_requests_pending ON leave_requests(reviewed_by) WHERE status = 'PENDING';
 CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_reverify_session ON reverification_logs(session_id, student_id);
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role) WHERE is_active = TRUE;

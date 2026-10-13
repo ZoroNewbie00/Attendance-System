@@ -56,46 +56,6 @@
 		<form onsubmit={handleLogin} class="bg-white/10 backdrop-blur-xl rounded-3xl p-6 ring-1 ring-white/20 shadow-2xl animate-slide-up">
 			<h2 class="text-lg font-semibold text-white mb-6">Sign in to your account</h2>
 
-			<!-- SSO Login -->
-			<div class="mb-4">
-				<a href="http://localhost:8080/api/auth/sso/google/login" class="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-white text-gray-900 font-medium hover:bg-gray-100 transition-colors">
-					<svg class="w-5 h-5" viewBox="0 0 24 24">
-						<path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-						<path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-						<path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-						<path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-					</svg>
-					Sign in with Google (@spit.ac.in)
-				</a>
-			</div>
-			
-			<div class="flex items-center gap-4 my-6">
-				<div class="h-px bg-white/20 flex-1"></div>
-				<span class="text-white/40 text-sm">OR</span>
-				<div class="h-px bg-white/20 flex-1"></div>
-			</div>
-
-			<!-- Passkey Login -->
-			<div class="mb-6">
-				<button 
-					type="button"
-					onclick={async () => {
-						try {
-							const { loginWithPasskey } = await import('$lib/utils/webauthn');
-							await loginWithPasskey();
-							goto('/');
-						} catch(err) {
-							error = err instanceof Error ? err.message : 'Passkey login failed';
-						}
-					}}
-					class="w-full flex items-center justify-center gap-3 py-3 rounded-xl bg-accent-600 text-white font-medium hover:bg-accent-500 transition-colors">
-					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
-					</svg>
-					Use Biometrics (FaceID / TouchID)
-				</button>
-			</div>
-
 			{#if error}
 				<div class="bg-danger-500/20 border border-danger-400/30 rounded-xl p-3 mb-4 animate-fade-in">
 					<p class="text-sm text-danger-200 flex items-center gap-2">
@@ -199,9 +159,34 @@
 				{/if}
 			</button>
 
+			<!-- SSO Divider -->
+			<div class="flex items-center gap-3 my-2">
+				<div class="flex-1 h-px bg-white/10"></div>
+				<span class="text-xs text-white/30">or sign in with</span>
+				<div class="flex-1 h-px bg-white/10"></div>
+			</div>
+
+			<!-- Microsoft SSO -->
+			<a
+				href="/api/sso/authorize?provider=microsoft"
+				class="w-full py-3 rounded-xl font-medium text-sm
+				       border border-white/20 text-white/80
+				       hover:bg-white/10 active:scale-[0.98]
+				       transition-all duration-200
+				       flex items-center justify-center gap-2.5"
+			>
+				<svg class="w-5 h-5" viewBox="0 0 23 23" fill="none">
+					<path fill="#f25022" d="M1 1h10v10H1z"/>
+					<path fill="#00a4ef" d="M12 1h10v10H12z"/>
+					<path fill="#7fba00" d="M1 12h10v10H1z"/>
+					<path fill="#ffb900" d="M12 12h10v10H12z"/>
+				</svg>
+				Sign in with SPIT Microsoft Account
+			</a>
+
 			<!-- Help text -->
 			<p class="text-xs text-white/40 text-center mt-4">
-				Use your college ID and password provided by your institution.
+				Use your college ID and password, or your @spit.ac.in Microsoft account.
 			</p>
 		</form>
 

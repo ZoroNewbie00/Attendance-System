@@ -1,0 +1,15 @@
+{
+	auto_https off
+}
+
+http://{$STUDENT_DOMAIN} {
+	reverse_proxy student-pwa:3000
+}
+
+http://{$FACULTY_DOMAIN} {
+	reverse_proxy faculty-web:3001
+}
+
+http://{$ADMIN_DOMAIN} {
+	reverse_proxy admin-web:3002
+}

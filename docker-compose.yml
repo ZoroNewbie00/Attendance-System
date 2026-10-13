@@ -1,5 +1,3 @@
-version: "3.9"
-
 # ============================================================
 # AttendSync — Local Development Stack
 # Usage: docker compose up -d
@@ -18,7 +16,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/scripts/migrations:/docker-entrypoint-initdb.d
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U attendsync_user -d attendsync"]
       interval: 10s
@@ -37,7 +35,7 @@ services:
       --maxmemory-policy allkeys-lru
       --appendonly yes
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -56,8 +54,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minio_dev_password_change_me}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -88,13 +86,13 @@ services:
       STUDENT_PWA_URL: http://localhost:3000
       FACULTY_WEB_URL: http://localhost:3001
       ADMIN_WEB_URL: http://localhost:3002
-      ENV: development
-      LOG_LEVEL: debug
+      ENV: ${ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       GRPC_PORT: 8080
       HTTP_PORT: 8081
     ports:
-      - "8080:8080"
-      - "8081:8081"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -112,7 +110,7 @@ services:
     volumes:
       - ./infra/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     depends_on:
       - backend
     restart: unless-stopped
@@ -124,8 +122,9 @@ services:
       dockerfile: infra/docker/student-pwa.Dockerfile
     container_name: attendsync-student-pwa
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
+      BACKEND_URL: http://backend:8081
       PUBLIC_API_URL: http://localhost:8081
       PUBLIC_GRPC_WEB_URL: http://localhost:8090
       PUBLIC_VAPID_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -140,8 +139,9 @@ services:
       dockerfile: infra/docker/faculty-web.Dockerfile
     container_name: attendsync-faculty-web
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     environment:
+      BACKEND_URL: http://backend:8081
       PUBLIC_API_URL: http://localhost:8081
       PUBLIC_GRPC_WEB_URL: http://localhost:8090
     depends_on:
@@ -155,13 +155,45 @@ services:
       dockerfile: infra/docker/admin-web.Dockerfile
     container_name: attendsync-admin-web
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     environment:
+      BACKEND_URL: http://backend:8081
       PUBLIC_API_URL: http://localhost:8081
       PUBLIC_GRPC_WEB_URL: http://localhost:8090
     depends_on:
       - backend
     restart: unless-stopped
+
+  # ── Caddy (internal reverse proxy, routes by hostname) ──────
+  # Disabled for local development: Cloudflare tunnel setup is not needed
+  # when you are only running the stack behind localhost.
+  # caddy:
+  #   image: caddy:2-alpine
+  #   container_name: attendsync-caddy
+  #   environment:
+  #     STUDENT_DOMAIN: ${STUDENT_DOMAIN:?set STUDENT_DOMAIN in .env}
+  #     FACULTY_DOMAIN: ${FACULTY_DOMAIN:?set FACULTY_DOMAIN in .env}
+  #     ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN in .env}
+  #   volumes:
+  #     - ./infra/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+  #   depends_on:
+  #     - student-pwa
+  #     - faculty-web
+  #     - admin-web
+  #   restart: unless-stopped
+
+  # ── Cloudflare Tunnel (public ingress, no open ports needed) ─
+  # Disabled for local development unless you have a working domain and a
+  # Cloudflare tunnel token configured in .env.
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: attendsync-cloudflared
+  #   command: tunnel run
+  #   environment:
+  #     TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+  #   depends_on:
+  #     - caddy
+  #   restart: unless-stopped
 
 # ── Secrets ──────────────────────────────────────────────────
 secrets:

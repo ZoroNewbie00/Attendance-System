@@ -27,20 +27,20 @@ func NewService(db *pgxpool.Pool) *Service {
 
 // Request represents a leave/excuse request.
 type Request struct {
-	ID            string
-	StudentID     string
-	CourseID      string
-	SessionID     *string   // optional: specific session
-	RequestType   string    // "MEDICAL", "FAMILY", "ACADEMIC", "OTHER"
-	StartDate     time.Time
-	EndDate       time.Time
-	Reason        string
-	DocumentURL   *string   // uploaded to MinIO
-	Status        string    // "PENDING", "APPROVED", "REJECTED"
-	ReviewedBy    *string
-	ReviewNote    *string
-	ReviewedAt    *time.Time
-	CreatedAt     time.Time
+	ID          string     `json:"id"`
+	StudentID   string     `json:"student_id"`
+	CourseID    string     `json:"course_id"`
+	SessionID   *string    `json:"session_id"`   // optional: specific session
+	RequestType string     `json:"request_type"` // "MEDICAL", "FAMILY", "ACADEMIC", "OTHER"
+	StartDate   time.Time  `json:"start_date"`
+	EndDate     time.Time  `json:"end_date"`
+	Reason      string     `json:"reason"`
+	DocumentURL *string    `json:"document_url"` // uploaded to MinIO
+	Status      string     `json:"status"`       // "PENDING", "APPROVED", "REJECTED"
+	ReviewedBy  *string    `json:"reviewed_by"`
+	ReviewNote  *string    `json:"review_note"`
+	ReviewedAt  *time.Time `json:"reviewed_at"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 // SubmitRequest creates a new leave request.
@@ -191,6 +191,29 @@ func (s *Service) GetPendingForProfessor(ctx context.Context, professorID string
 		requests = append(requests, r)
 	}
 	return requests, rows.Err()
+}
+
+// GetByDocumentKey finds the leave request a stored document belongs to,
+// so the document-viewing endpoint can check the requester is allowed to
+// see it before handing out a presigned URL.
+func (s *Service) GetByDocumentKey(ctx context.Context, documentKey string) (*Request, error) {
+	query := `
+		SELECT id, student_id, course_id, session_id, request_type,
+		       start_date, end_date, reason, document_url, status,
+		       reviewed_by, review_note, reviewed_at, created_at
+		FROM leave_requests
+		WHERE document_url = $1`
+
+	var r Request
+	err := s.db.QueryRow(ctx, query, documentKey).Scan(
+		&r.ID, &r.StudentID, &r.CourseID, &r.SessionID, &r.RequestType,
+		&r.StartDate, &r.EndDate, &r.Reason, &r.DocumentURL, &r.Status,
+		&r.ReviewedBy, &r.ReviewNote, &r.ReviewedAt, &r.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
 }
 
 // GetStudentRequests returns all leave requests for a student.

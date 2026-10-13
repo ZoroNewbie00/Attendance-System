@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -176,9 +177,12 @@ func TestGPSHistory(t *testing.T) {
 	if last == nil {
 		t.Fatal("expected non-nil last reading")
 	}
-	// Last reading should be the 5th one (index 4)
+	// Last reading should be the 5th one (index 4).
+	// Compared with a tolerance: the stored value is computed at runtime and
+	// rounded twice, while a constant expression is rounded once, so the two
+	// can differ by 1 ULP even though they print identically.
 	expectedLat := 18.5204 + 4*0.00001
-	if last.Lat != expectedLat {
+	if math.Abs(last.Lat-expectedLat) > 1e-9 {
 		t.Errorf("expected lat %f, got %f", expectedLat, last.Lat)
 	}
 }

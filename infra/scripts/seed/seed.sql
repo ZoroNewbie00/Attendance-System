@@ -6,7 +6,7 @@
 -- Admin user (password: "Admin@123456")
 INSERT INTO users (college_id, email, full_name, role, password_hash, is_active) VALUES
     ('ADMIN001', 'admin@college.edu', 'System Administrator', 'ADMIN',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash_replace_on_first_run',
+     '$argon2id$v=19$m=65536,t=3,p=4$subWWWEPI6iKdWkupQf9/g$lYzYYfDCz1hxEI7O82sj4vUYESTbbjDxZIAtruVKGEw',
      TRUE)
 ON CONFLICT (college_id) DO NOTHING;
 
@@ -22,11 +22,11 @@ ON CONFLICT (code) DO NOTHING;
 -- Sample Professors (password: "Prof@123456")
 INSERT INTO users (college_id, email, full_name, role, password_hash, is_active) VALUES
     ('PROF001', 'prof.sharma@college.edu', 'Dr. Anita Sharma', 'PROFESSOR',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$kLnmztyBh0uR3ekSmTSVWw$c1v0ubP8e4yRO9lWGV+8hA45mjHnde7MddnQbUXT0Qc', TRUE),
     ('PROF002', 'prof.patel@college.edu', 'Dr. Rajesh Patel', 'PROFESSOR',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$kLnmztyBh0uR3ekSmTSVWw$c1v0ubP8e4yRO9lWGV+8hA45mjHnde7MddnQbUXT0Qc', TRUE),
     ('PROF003', 'prof.kumar@college.edu', 'Prof. Meera Kumar', 'PROFESSOR',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE)
+     '$argon2id$v=19$m=65536,t=3,p=4$kLnmztyBh0uR3ekSmTSVWw$c1v0ubP8e4yRO9lWGV+8hA45mjHnde7MddnQbUXT0Qc', TRUE)
 ON CONFLICT (college_id) DO NOTHING;
 
 -- Sample Courses
@@ -41,15 +41,15 @@ ON CONFLICT (course_code) DO NOTHING;
 -- Sample Students (password: "Student@123456")
 INSERT INTO users (college_id, email, full_name, role, password_hash, is_active) VALUES
     ('CS2023001', 'student1@college.edu', 'Aarav Mehta', 'STUDENT',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$b54cyh7BmPt+KdGRE4u3SQ$qX5fHyF3MqI/8d87IX16y5zg/9WbyE5G60nSFqP6p7o', TRUE),
     ('CS2023002', 'student2@college.edu', 'Priya Desai', 'STUDENT',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$b54cyh7BmPt+KdGRE4u3SQ$qX5fHyF3MqI/8d87IX16y5zg/9WbyE5G60nSFqP6p7o', TRUE),
     ('CS2023003', 'student3@college.edu', 'Rohan Joshi', 'STUDENT',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$b54cyh7BmPt+KdGRE4u3SQ$qX5fHyF3MqI/8d87IX16y5zg/9WbyE5G60nSFqP6p7o', TRUE),
     ('CS2023004', 'student4@college.edu', 'Sneha Nair', 'STUDENT',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE),
+     '$argon2id$v=19$m=65536,t=3,p=4$b54cyh7BmPt+KdGRE4u3SQ$qX5fHyF3MqI/8d87IX16y5zg/9WbyE5G60nSFqP6p7o', TRUE),
     ('CS2023005', 'student5@college.edu', 'Vikram Singh', 'STUDENT',
-     '$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$placeholder_hash', TRUE)
+     '$argon2id$v=19$m=65536,t=3,p=4$b54cyh7BmPt+KdGRE4u3SQ$qX5fHyF3MqI/8d87IX16y5zg/9WbyE5G60nSFqP6p7o', TRUE)
 ON CONFLICT (college_id) DO NOTHING;
 
 -- Enroll students into courses

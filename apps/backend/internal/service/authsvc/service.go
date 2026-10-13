@@ -56,19 +56,21 @@ type LoginRequest struct {
 	DeviceFingerprint string
 }
 
+// The REST layer marshals these structs directly with encoding/json, so the
+// tags are what the SvelteKit clients actually consume.
 type LoginResponse struct {
-	AccessToken  string
-	RefreshToken string
-	ExpiresAt    time.Time
-	User         *UserInfo
+	AccessToken  string    `json:"access_token"`
+	RefreshToken string    `json:"refresh_token"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	User         *UserInfo `json:"user"`
 }
 
 type UserInfo struct {
-	ID        string
-	CollegeID string
-	Email     string
-	FullName  string
-	Role      string
+	ID        string `json:"id"`
+	CollegeID string `json:"college_id"`
+	Email     string `json:"email"`
+	FullName  string `json:"full_name"`
+	Role      string `json:"role"`
 }
 
 func (s *Service) Login(ctx context.Context, req *LoginRequest) (*LoginResponse, error) {
@@ -174,9 +176,9 @@ type RefreshTokenRequest struct {
 }
 
 type RefreshTokenResponse struct {
-	AccessToken  string
-	RefreshToken string
-	ExpiresAt    time.Time
+	AccessToken  string    `json:"access_token"`
+	RefreshToken string    `json:"refresh_token"`
+	ExpiresAt    time.Time `json:"expires_at"`
 }
 
 func (s *Service) RefreshToken(ctx context.Context, req *RefreshTokenRequest) (*RefreshTokenResponse, error) {

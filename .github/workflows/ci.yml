@@ -106,7 +106,10 @@ jobs:
           PGDATABASE: attendsync_test
           PGUSER: test
           PGPASSWORD: test
-        run: psql -f infra/scripts/migrations/001_init.sql
+        run: |
+          psql -f infra/scripts/migrations/001_init.sql
+          psql -f infra/scripts/migrations/002_leave_requests.sql
+          psql -f infra/scripts/migrations/003_features.sql
 
       - name: Run tests
         working-directory: apps/backend

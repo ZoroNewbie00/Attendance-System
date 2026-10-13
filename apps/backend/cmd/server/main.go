@@ -18,18 +18,25 @@ import (
 	"github.com/attendsync/backend/internal/auth"
 	"github.com/attendsync/backend/internal/config"
 	"github.com/attendsync/backend/internal/database"
+	"github.com/attendsync/backend/internal/exporter"
+	"github.com/attendsync/backend/internal/gamification"
 	"github.com/attendsync/backend/internal/hardening"
 	"github.com/attendsync/backend/internal/httpapi"
+	"github.com/attendsync/backend/internal/ics"
 	"github.com/attendsync/backend/internal/leave"
 	"github.com/attendsync/backend/internal/middleware"
 	"github.com/attendsync/backend/internal/notification"
 	"github.com/attendsync/backend/internal/push"
 	"github.com/attendsync/backend/internal/redisclient"
 	"github.com/attendsync/backend/internal/repository"
+	"github.com/attendsync/backend/internal/riskengine"
 	"github.com/attendsync/backend/internal/service/attendance"
 	"github.com/attendsync/backend/internal/service/authsvc"
 	"github.com/attendsync/backend/internal/session"
+	"github.com/attendsync/backend/internal/sso"
+	"github.com/attendsync/backend/internal/storage"
 	"github.com/attendsync/backend/internal/validation"
+	webauthnpkg "github.com/attendsync/backend/internal/webauthn"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -117,6 +124,52 @@ func main() {
 	analyticsSvc := analytics.NewService(db)
 	leaveSvc := leave.NewService(db)
 
+	storageSvc, err := storage.NewClient(cfg.S3Endpoint, cfg.S3AccessKey, cfg.S3SecretKey, cfg.S3Bucket)
+	if err != nil {
+		slog.Warn("object storage not configured — leave document upload disabled", "error", err)
+	} else if err := storageSvc.EnsureBucket(context.Background()); err != nil {
+		slog.Warn("object storage bucket unavailable — leave document upload disabled", "error", err)
+		storageSvc = nil
+	}
+
+	// ── New Feature Services ────────────────────────────────────────
+	gamificationSvc := gamification.NewService(db, rdb)
+	riskEngineSvc := riskengine.NewService(db, rdb)
+	exporterSvc := exporter.NewService(db)
+
+	webauthnSvc := webauthnpkg.NewService(
+		db, rdb,
+		cfg.WebAuthnRPID, cfg.WebAuthnRPName, cfg.WebAuthnOrigin,
+	)
+
+	var ssoSvc *sso.Service
+	if cfg.MicrosoftClientID != "" || cfg.GoogleClientID != "" {
+		var ssoConfigs []*sso.Config
+		if cfg.MicrosoftClientID != "" {
+			ssoConfigs = append(ssoConfigs, &sso.Config{
+				Provider:       sso.ProviderMicrosoft,
+				ClientID:       cfg.MicrosoftClientID,
+				ClientSecret:   cfg.MicrosoftClientSecret,
+				TenantID:       cfg.MicrosoftTenantID,
+				RedirectURI:    cfg.MicrosoftRedirectURI,
+				AllowedDomains: cfg.SSOAllowedDomains,
+			})
+		}
+		if cfg.GoogleClientID != "" {
+			ssoConfigs = append(ssoConfigs, &sso.Config{
+				Provider:       sso.ProviderGoogle,
+				ClientID:       cfg.GoogleClientID,
+				ClientSecret:   cfg.GoogleClientSecret,
+				RedirectURI:    cfg.GoogleRedirectURI,
+				AllowedDomains: cfg.SSOAllowedDomains,
+			})
+		}
+		ssoSvc = sso.NewService(ssoConfigs...)
+		slog.Info("SSO configured", "providers", len(ssoConfigs))
+	} else {
+		slog.Info("SSO not configured — skipping (set MICROSOFT_CLIENT_ID or GOOGLE_CLIENT_ID to enable)")
+	}
+
 	// JWT manager for HTTP auth middleware
 	jwtManager := auth.NewJWTManager(cfg.JWTPublicKey, cfg.JWTPrivateKey, cfg.JWTAccessTTL)
 
@@ -168,8 +221,23 @@ func main() {
 	go pushDispatcher.StartShortageWarningWorker(workerCtx)
 	go pushDispatcher.ListenForSessionEvents(workerCtx)
 
+	// Dropout risk prediction worker — sweeps attendance patterns every 6h
+	go riskEngineSvc.StartWorker(workerCtx)
+
+	// ICS auto-open worker — opens sessions automatically based on imported timetables
+	icsScheduleAdapter := icsScheduleRepoAdapter{repo: scheduleRepo}
+	go ics.StartAutoOpenWorker(workerCtx, icsScheduleAdapter, func(ctx context.Context, scheduleID, professorID string) error {
+		// TODO: wire to attendanceSvc.StartSessionFromSchedule once that method exists
+		slog.Info("auto-open: would start session", "schedule_id", scheduleID, "professor_id", professorID)
+		return nil
+	}, cfg.RiskEngineLeadMinutes)
+
 	slog.Info("background workers started",
-		"workers", []string{"expiry_worker", "reverify_worker", "pubsub_listener", "shortage_warning", "push_event_listener"},
+		"workers", []string{
+			"expiry_worker", "reverify_worker", "pubsub_listener",
+			"shortage_warning", "push_event_listener",
+			"risk_engine", "ics_auto_open",
+		},
 	)
 
 	// ── Start gRPC Server ───────────────────────────────────────────
@@ -191,8 +259,9 @@ func main() {
 	httpMux := http.NewServeMux()
 
 	// Mount REST API routes
-	apiRouter := httpapi.NewRouter(authSvc, attendanceSvc, analyticsSvc, leaveSvc, jwtManager)
+	apiRouter := httpapi.NewRouter(authSvc, attendanceSvc, analyticsSvc, leaveSvc, jwtManager, streamHub, storageSvc)
 	apiRouter.Mount(httpMux)
+	apiRouter.MountFeatureRoutes(httpMux, webauthnSvc, gamificationSvc, riskEngineSvc, ssoSvc, exporterSvc)
 
 	// Health checks
 	httpMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -262,4 +331,28 @@ func main() {
 	slog.Info("HTTP server stopped")
 
 	slog.Info("AttendSync backend shutdown complete")
+}
+
+// icsScheduleRepoAdapter adapts *repository.ScheduleRepo to the interface
+// expected by ics.StartAutoOpenWorker (which uses its own lightweight
+// ScheduleWindow type to avoid an import cycle with the repository package).
+type icsScheduleRepoAdapter struct {
+	repo *repository.ScheduleRepo
+}
+
+func (a icsScheduleRepoAdapter) GetSchedulesStartingBetween(ctx context.Context, from, to time.Time) ([]ics.ScheduleWindow, error) {
+	rows, err := a.repo.GetSchedulesStartingBetween(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	windows := make([]ics.ScheduleWindow, 0, len(rows))
+	for _, r := range rows {
+		windows = append(windows, ics.ScheduleWindow{
+			ScheduleID:  r.ScheduleID,
+			ProfessorID: r.ProfessorID,
+			CourseCode:  r.CourseCode,
+			StartTime:   r.StartTime,
+		})
+	}
+	return windows, nil
 }

@@ -43,10 +43,10 @@ type MarkViaQRRequest struct {
 }
 
 type MarkViaQRResponse struct {
-	Success        bool
-	Status         string
-	Message        string
-	DistanceMetres float64
+	Success        bool    `json:"success"`
+	Status         string  `json:"status"`
+	Message        string  `json:"message"`
+	DistanceMetres float64 `json:"distance_metres"`
 }
 
 func (s *Service) MarkViaQR(ctx context.Context, req *MarkViaQRRequest) (*MarkViaQRResponse, error) {
@@ -129,9 +129,9 @@ type OfflineMarkRequest struct {
 }
 
 type OfflineMarkResponse struct {
-	Success bool
-	Status  string
-	Message string
+	Success bool   `json:"success"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
 }
 
 func (s *Service) MarkAttendanceOffline(ctx context.Context, req *OfflineMarkRequest) (*OfflineMarkResponse, error) {
@@ -193,19 +193,19 @@ type HistoryRequest struct {
 }
 
 type HistoryRecord struct {
-	SessionID        string
-	CourseName       string
-	MarkedAt         time.Time
-	Status           string
-	DistanceMetres   float64
-	ValidationMethod string
-	Flags            []string
+	SessionID        string    `json:"session_id"`
+	CourseName       string    `json:"course_name"`
+	MarkedAt         time.Time `json:"marked_at"`
+	Status           string    `json:"status"`
+	DistanceMetres   float64   `json:"distance_metres"`
+	ValidationMethod string    `json:"validation_method"`
+	Flags            []string  `json:"flags"`
 }
 
 type HistoryResponse struct {
-	Records       []HistoryRecord
-	NextPageToken string
-	TotalRecords  int32
+	Records       []HistoryRecord `json:"records"`
+	NextPageToken string          `json:"next_page_token"`
+	TotalRecords  int32           `json:"total_records"`
 }
 
 func (s *Service) GetAttendanceHistory(ctx context.Context, req *HistoryRequest) (*HistoryResponse, error) {

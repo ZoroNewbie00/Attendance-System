@@ -120,6 +120,10 @@ type Claims struct {
 
 // GenerateAccessToken creates a short-lived access token (15 min).
 func GenerateAccessToken(privateKey *rsa.PrivateKey, userID, collegeID, role string) (string, error) {
+	if privateKey == nil {
+		return "", fmt.Errorf("private key is nil")
+	}
+
 	now := time.Now()
 	claims := &Claims{
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -141,6 +145,10 @@ func GenerateAccessToken(privateKey *rsa.PrivateKey, userID, collegeID, role str
 
 // GenerateRefreshToken creates a long-lived refresh token (7 days) with a family ID.
 func GenerateRefreshToken(privateKey *rsa.PrivateKey, userID, familyID string) (string, error) {
+	if privateKey == nil {
+		return "", fmt.Errorf("private key is nil")
+	}
+
 	if familyID == "" {
 		familyID = uuid.NewString()
 	}
@@ -166,6 +174,10 @@ func GenerateRefreshToken(privateKey *rsa.PrivateKey, userID, familyID string) (
 // GenerateSessionToken creates a single-use attendance session token.
 // Valid for windowSeconds + 30s buffer.
 func GenerateSessionToken(privateKey *rsa.PrivateKey, sessionID string, windowSeconds int) (string, error) {
+	if privateKey == nil {
+		return "", fmt.Errorf("private key is nil")
+	}
+
 	now := time.Now()
 	claims := &Claims{
 		RegisteredClaims: jwt.RegisteredClaims{

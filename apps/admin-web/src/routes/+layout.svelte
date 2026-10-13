@@ -14,6 +14,8 @@
 		{ path: '/enrollments', icon: '📋', label: 'Enrollments' },
 		{ path: '/sessions', icon: '📍', label: 'Sessions' },
 		{ path: '/leave', icon: '🗓️', label: 'Leave Requests' },
+		{ path: '/risk', icon: '🚨', label: 'Dropout Risk' },
+		{ path: '/reports', icon: '📥', label: 'Reports & Export' },
 		{ path: '/audit', icon: '🔍', label: 'Audit Log' },
 		{ path: '/settings', icon: '⚙️', label: 'Settings' },
 	];
